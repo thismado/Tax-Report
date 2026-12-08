@@ -20,6 +20,8 @@ jobs:
 
   hacs:
     name: HACS
+    # The HACS action (and HACS itself) only works with public repositories
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main

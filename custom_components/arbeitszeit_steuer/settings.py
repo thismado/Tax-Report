@@ -123,8 +123,8 @@ class Settings:
 
     @property
     def ev_factor(self) -> float:
-        """Factor for electric cars (1, 0.5 or 0.25)."""
-        return _float(self.options[CONF_EV_FACTOR], 1.0)
+        """Factor for electric cars (1, 0.5 or 0.25; stored as "1", "0_5", "0_25")."""
+        return _float(str(self.options[CONF_EV_FACTOR]).replace("_", "."), 1.0)
 
     @property
     def forgotten_minutes(self) -> int:

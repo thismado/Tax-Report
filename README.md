@@ -82,8 +82,9 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
    hinzufügen.
 3. „Arbeitszeit & Steuer“ suchen, herunterladen, Home Assistant neu starten.
 
-HACS installiert den Stand des Standard-Branches (oder ein Release, sobald es
-eines gibt).
+HACS kann nur **öffentliche** Repositories laden. Solange das Repository
+privat ist, bleibt die manuelle Installation. HACS installiert den Stand des
+Standard-Branches oder ein Release, sobald es eines gibt.
 
 ### Manuell
 

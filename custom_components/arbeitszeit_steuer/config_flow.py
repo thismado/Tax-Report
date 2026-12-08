@@ -69,7 +69,8 @@ from .settings import Settings
 from .tax_params import OVERRIDABLE_FIELDS, default_parameters, get_tax_parameters
 
 ACTION_DOMAINS = ["light", "switch", "scene", "script", "input_boolean", "fan"]
-EV_FACTORS = ["1", "0.5", "0.25"]
+# Option keys must be valid translation keys ([a-z0-9_-]), hence "0_5" for 0.5
+EV_FACTORS = ["1", "0_5", "0_25"]
 CONF_TAX_YEAR = "tax_year"
 
 

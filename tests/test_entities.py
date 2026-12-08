@@ -129,7 +129,7 @@ async def test_day_type_select(hass: HomeAssistant, setup_integration: SetupInte
 
 async def test_tax_sensors(hass: HomeAssistant, setup_integration: SetupIntegration) -> None:
     """Tax sensors carry the year and EUR values."""
-    entry = await setup_integration(list_price=50000, ev_factor="0.25")
+    entry = await setup_integration(list_price=50000, ev_factor="0_25")
     coordinator = entry.runtime_data
     from datetime import date, time
 

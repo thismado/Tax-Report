@@ -120,7 +120,7 @@ async def test_export(
     (config_dir / "arbeitszeit_steuer" / "import" / "sitzungen.csv").write_text(
         SESSIONS, encoding="utf-8"
     )
-    await setup_integration(distance_km=25, list_price=50000, ev_factor="0.25")
+    await setup_integration(distance_km=25, list_price=50000, ev_factor="0_25")
     await _import(hass, "sitzungen.csv")
     result = await hass.services.async_call(
         DOMAIN,
