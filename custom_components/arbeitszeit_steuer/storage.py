@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
+import copy
 import logging
 from typing import Any
 
@@ -64,7 +65,7 @@ class ArbeitszeitStorage:
     async def async_load(self) -> None:
         """Load the state and all known journals."""
         stored = await self._state_store.async_load()
-        self.state = {**EMPTY_STATE, **(stored or {})}
+        self.state = {**copy.deepcopy(EMPTY_STATE), **(stored or {})}
         today = dt_util.now().date()
         years = set(self.state.get("years") or []) | {today.year - 1, today.year}
         for year in sorted(years):

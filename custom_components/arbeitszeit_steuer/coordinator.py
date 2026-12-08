@@ -227,7 +227,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             except Exception:
                 _LOGGER.exception("Error in session listener")
 
-    def _publish(self) -> None:
+    @callback
+    def publish(self) -> None:
+        """Rebuild the snapshot and update the entities."""
         self.async_set_updated_data(self._build_data())
 
     def _validate_time(self, at: datetime) -> datetime:
@@ -345,7 +347,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 await self._async_rollover()
         await self._async_run_actions(location, start=True)
         self._notify_session("start", location, at, source)
-        self._publish()
+        self.publish()
         return session
 
     async def async_stop(
@@ -363,7 +365,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 )
             entries = await self._async_close_open(current, end, source)
         self._notify_session("stop", current.location, end, source)
-        self._publish()
+        self.publish()
         return entries
 
     async def _async_close_open(
@@ -398,7 +400,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             await self.storage.async_save_state()
             if dt_util.as_local(start).date() < self.today():
                 await self._async_rollover()
-        self._publish()
+        self.publish()
 
     # ------------------------------------------------------------------
     # UI helpers (switches and selects)
@@ -419,7 +421,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         if current is not None and current.location != location:
             await self.async_start(location, source=source)
         else:
-            self._publish()
+            self.publish()
 
     async def async_apple_home(self, location: Location, turn_on: bool) -> None:
         """Stamp directly from an Apple Home switch and send feedback."""
@@ -458,7 +460,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             raise _error("nothing_to_change")
         async with self._lock:
             await self.async_append(entries)
-        self._publish()
+        self.publish()
 
     async def async_correct_session(
         self,
@@ -541,7 +543,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 if original is not None and not result:
                     result = [VoidEntry(day=original.day, target=original.id, source=source)]
                 await self.async_append(result)
-        self._publish()
+        self.publish()
         return result
 
     async def async_replace_day(
@@ -580,7 +582,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                     )
                 )
             await self.async_append(entries)
-        self._publish()
+        self.publish()
         return entries
 
     async def async_add_break(
@@ -611,7 +613,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             raise _error("break_required")
         async with self._lock:
             await self.async_append([entry])
-        self._publish()
+        self.publish()
         return entry
 
     # ------------------------------------------------------------------
@@ -628,7 +630,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 except HomeAssistantError as err:
                     _LOGGER.warning("Calendar lookup for the import failed: %s", err)
             await self.async_append(entries)
-        self._publish()
+        self.publish()
 
     async def async_record_odometer(self, day: date | None = None) -> None:
         """Store the current odometer reading of the company car."""
@@ -673,7 +675,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             await self._async_rollover()
             await self.async_record_odometer()
         await self._async_refresh_calendar()
-        self._publish()
+        self.publish()
 
     async def _async_closing_time(self, _now: datetime) -> None:
         today = self.today()
@@ -682,11 +684,11 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             await self.async_close_day(today)
             self.storage.state["last_closed_day"] = today.isoformat()
             await self.storage.async_save_state()
-        self._publish()
+        self.publish()
 
     async def _async_calendar_tick(self, _now: datetime) -> None:
         await self._async_refresh_calendar()
-        self._publish()
+        self.publish()
 
     async def _async_refresh_calendar(self) -> None:
         today = self.today()
@@ -743,11 +745,13 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         summary = self.ledger.summarize(day, settings, self.open_session, now)
         status = self.workday.status(day)
         previous = self.ledger.closing(day)
+        of_day = [s for s in self.suggestions() if s.day == day]
         unconfirmed = sum(
-            1
-            for s in self.suggestions()
-            if s.day == day and s.status in (SuggestionStatus.OPEN, SuggestionStatus.EXPIRED)
+            1 for s in of_day if s.status in (SuggestionStatus.OPEN, SuggestionStatus.EXPIRED)
         )
+        if not of_day and previous is not None:
+            # suggestions are pruned after a month; keep the recorded count
+            unconfirmed = previous.unconfirmed_suggestions
         return DayClosingEntry(
             day=day,
             revision=(previous.revision + 1) if previous else 1,

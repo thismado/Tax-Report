@@ -11,8 +11,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from .assistant import SuggestionAssistant
 from .const import DOMAIN
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
+from .detectors import Detectors
 from .services import async_setup_services
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -37,6 +39,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     await coordinator.async_initialize()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+
+    assistant = SuggestionAssistant(hass, coordinator)
+    coordinator.assistant = assistant
+    await assistant.async_setup()
+    await Detectors(hass, coordinator, assistant).async_setup()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

@@ -18,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
+from .assistant import ANSWERS
 from .const import DOMAIN, DayType, Location, Source
 from .coordinator import UNCHANGED, ArbeitszeitCoordinator
 from .csv_import import async_import
@@ -189,6 +190,24 @@ async def _add_break(call: ServiceCall) -> None:
     )
 
 
+RESPOND_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_SUGGESTION_ID): cv.string,
+        vol.Required(ATTR_ANSWER): vol.In(ANSWERS),
+        vol.Optional(ATTR_TIME): _local_datetime,
+    }
+)
+
+
+async def _respond(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    suggestion = await coordinator.assistant.async_respond(
+        call.data.get(ATTR_SUGGESTION_ID), call.data[ATTR_ANSWER], call.data.get(ATTR_TIME)
+    )
+    current = coordinator.assistant.get(suggestion.id) or suggestion
+    return {ATTR_SUGGESTION_ID: current.id, "status": current.status.value}
+
+
 EXPORT_SCHEMA = vol.Schema({vol.Required(ATTR_FROM): cv.date, vol.Required(ATTR_TO): cv.date})
 IMPORT_SCHEMA = vol.Schema({vol.Required(ATTR_FILE): cv.string})
 
@@ -218,6 +237,7 @@ _SERVICES: dict[
         SupportsResponse.OPTIONAL,
     ),
     SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.NONE),
+    SERVICE_RESPOND: (_respond, RESPOND_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_EXPORT: (_export, EXPORT_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_IMPORT: (_import, IMPORT_SCHEMA, SupportsResponse.OPTIONAL),
 }

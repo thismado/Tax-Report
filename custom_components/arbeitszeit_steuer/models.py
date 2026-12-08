@@ -309,7 +309,8 @@ class SuggestionStatus(StrEnum):
     OPEN = "open"
     CONFIRMED = "confirmed"
     IGNORED = "ignored"
-    EXPIRED = "expired"
+    EXPIRED = "expired"  # still open at the end of the day ("unbestätigt")
+    OBSOLETE = "obsolete"  # no longer applicable (e.g. stamped another way)
 
 
 @dataclass(kw_only=True)
@@ -324,14 +325,26 @@ class Suggestion(_Serializable):
     location: Location | None = None
     # On a change of location: end of the previous session (last event there)
     previous_end: datetime | None = None
+    previous_event: str | None = None
+    # Triggering event (e.g. "laptop_online") and its time
+    event: str | None = None
+    event_at: datetime | None = None
+    # Free text detail (e.g. the calendar entry of a business trip)
+    detail: str | None = None
+    # Session the suggestion refers to (forgotten clock-out)
+    session_id: str | None = None
     created: datetime = field(default_factory=dt_util.utcnow)
     status: SuggestionStatus = SuggestionStatus.OPEN
     reminded: bool = False
-    # Pending follow-up question (e.g. "Anderer Ort" asked for the location)
+    # Sent with buttons (only while the person is at home)
+    actionable: bool = False
+    # Pending follow-up question: "location", "end_choice", "time_error", "ranges_error"
     awaiting: str | None = None
+    # Text of an invalid input, shown in the error notification
+    invalid_input: str | None = None
 
     _DATE_FIELDS = frozenset({"day"})
-    _DATETIME_FIELDS = frozenset({"proposed_at", "previous_end", "created"})
+    _DATETIME_FIELDS = frozenset({"proposed_at", "previous_end", "event_at", "created"})
     _ENUM_FIELDS: ClassVar[dict[str, type[StrEnum]]] = {
         "kind": SuggestionKind,
         "detector": Source,
