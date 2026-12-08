@@ -154,3 +154,52 @@ async def test_tax_sensors(hass: HomeAssistant, setup_integration: SetupIntegrat
     state = hass.states.get(previous.entity_id)
     assert state.attributes["jahr"] == 2025
     assert state.state == "180"
+
+
+GERMAN_ENTITY_IDS = {
+    "binary_sensor.arbeitszeit_ausstempeln_vergessen",
+    "binary_sensor.arbeitszeit_heute_arbeitstag",
+    "select.arbeitszeit_arbeitsort",
+    "select.arbeitszeit_tagestyp_heute",
+    "sensor.arbeitszeit_aktuelle_sitzung",
+    "sensor.arbeitszeit_heute",
+    "sensor.arbeitszeit_jahr",
+    "sensor.arbeitszeit_monat",
+    "sensor.arbeitszeit_offene_vorschlage",
+    "sensor.arbeitszeit_saldo_jahr",
+    "sensor.arbeitszeit_saldo_monat",
+    "sensor.arbeitszeit_saldo_woche",
+    "sensor.arbeitszeit_soll_erreicht_um",
+    "sensor.arbeitszeit_woche",
+    "switch.arbeitszeit_arbeit_aktiv",
+    "switch.arbeitszeit_stempel_buro",
+    "switch.arbeitszeit_stempel_dienstreise",
+    "switch.arbeitszeit_stempel_homeoffice",
+}
+TAX_SUFFIXES = {
+    "burotage",
+    "burotage_mit_dienstwagen",
+    "dienstreisetage",
+    "differenz_zugunsten_einzelbewertung",
+    "entfernungspauschale",
+    "geldwerter_vorteil_0002",
+    "geldwerter_vorteil_003",
+    "homeoffice_pauschale",
+    "homeoffice_tage",
+    "krankheitstage",
+    "urlaubstage",
+    "verbleibende_fahrten_bis_180",
+}
+
+
+async def test_german_entity_ids(hass: HomeAssistant, setup_integration: SetupIntegration) -> None:
+    """Entity ids on a German system (used by the dashboard example and the README)."""
+    hass.config.language = "de"
+    entry = await setup_integration()
+    ids = {
+        e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    }
+    expected = set(GERMAN_ENTITY_IDS)
+    for device in ("steuer_laufendes_jahr", "steuer_vorjahr"):
+        expected |= {f"sensor.{device}_{suffix}" for suffix in TAX_SUFFIXES}
+    assert ids == expected

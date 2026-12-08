@@ -360,16 +360,16 @@
     },
     "sensor": {
       "work_today": {
-        "name": "Arbeitszeit heute"
+        "name": "Heute"
       },
       "work_week": {
-        "name": "Arbeitszeit Woche"
+        "name": "Woche"
       },
       "work_month": {
-        "name": "Arbeitszeit Monat"
+        "name": "Monat"
       },
       "work_year": {
-        "name": "Arbeitszeit Jahr"
+        "name": "Jahr"
       },
       "saldo_week": {
         "name": "Saldo Woche"
