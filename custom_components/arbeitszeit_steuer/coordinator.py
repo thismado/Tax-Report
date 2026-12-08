@@ -16,7 +16,15 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .const import CLOSING_HOUR, CLOSING_MINUTE, DOMAIN, DayType, Location, Source
+from .const import (
+    CLOSING_HOUR,
+    CLOSING_MINUTE,
+    CONF_ODOMETER_SENSOR,
+    DOMAIN,
+    DayType,
+    Location,
+    Source,
+)
 from .ledger import DaySummary, Ledger, YearCounts, target_for_day
 from .logic.breaks import work_needed_for_target
 from .logic.split import combine_local, floor_minute, minutes_between, split_at_midnight
@@ -27,6 +35,7 @@ from .models import (
     DayFlagEntry,
     DayTypeEntry,
     JournalEntry,
+    OdometerEntry,
     OpenSession,
     SessionEntry,
     Suggestion,
@@ -606,6 +615,40 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         return entry
 
     # ------------------------------------------------------------------
+    # Import and odometer
+    # ------------------------------------------------------------------
+    async def async_import_entries(self, entries: list[JournalEntry]) -> None:
+        """Write imported entries; past days get calendar info and closings."""
+        today = self.today()
+        days = sorted({e.day for e in entries if e.day < today})
+        async with self._lock:
+            if days:
+                try:
+                    await self.workday.async_record(days[0], days[-1])
+                except HomeAssistantError as err:
+                    _LOGGER.warning("Calendar lookup for the import failed: %s", err)
+            await self.async_append(entries)
+        self._publish()
+
+    async def async_record_odometer(self, day: date | None = None) -> None:
+        """Store the current odometer reading of the company car."""
+        entity_id = self.settings.get(CONF_ODOMETER_SENSOR)
+        if not entity_id or (state := self.hass.states.get(entity_id)) is None:
+            return
+        try:
+            value = float(state.state)
+        except ValueError:
+            return
+        day = day or self.today()
+        readings = self.ledger.odometer_readings(day)
+        if readings and readings[-1].value_km == value:
+            return
+        await self.async_append(
+            [OdometerEntry(day=day, at=dt_util.now(), value_km=value, source=Source.SYSTEM)],
+            reclose=False,
+        )
+
+    # ------------------------------------------------------------------
     # Midnight, closing and catch-up
     # ------------------------------------------------------------------
     async def _async_rollover(self) -> None:
@@ -628,12 +671,14 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
     async def _async_midnight(self, _now: datetime) -> None:
         async with self._lock:
             await self._async_rollover()
+            await self.async_record_odometer()
         await self._async_refresh_calendar()
         self._publish()
 
     async def _async_closing_time(self, _now: datetime) -> None:
         today = self.today()
         async with self._lock:
+            await self.async_record_odometer(today)
             await self.async_close_day(today)
             self.storage.state["last_closed_day"] = today.isoformat()
             await self.storage.async_save_state()
@@ -753,7 +798,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             days.add(today)
         return sum(self.ledger.summarize(d, settings, open_session, now).net_minutes for d in days)
 
-    def _tax_snapshot(
+    def tax_snapshot(
         self, year: int, open_session: OpenSession | None, now: datetime
     ) -> TaxSnapshot:
         today = now.date()
@@ -840,8 +885,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             target_break_minutes=break_included,
             open_suggestions=len(self.open_suggestions()),
             forgotten=forgotten,
-            tax_current=self._tax_snapshot(today.year, open_session, now),
-            tax_previous=self._tax_snapshot(today.year - 1, open_session, now),
+            tax_current=self.tax_snapshot(today.year, open_session, now),
+            tax_previous=self.tax_snapshot(today.year - 1, open_session, now),
         )
 
 

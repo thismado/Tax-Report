@@ -20,6 +20,8 @@ import voluptuous as vol
 
 from .const import DOMAIN, DayType, Location, Source
 from .coordinator import UNCHANGED, ArbeitszeitCoordinator
+from .csv_import import async_import
+from .export import async_export
 from .logic.time_input import parse_time_input
 
 SERVICE_START = "start"
@@ -187,7 +189,23 @@ async def _add_break(call: ServiceCall) -> None:
     )
 
 
-# Services added by later modules register through this table.
+EXPORT_SCHEMA = vol.Schema({vol.Required(ATTR_FROM): cv.date, vol.Required(ATTR_TO): cv.date})
+IMPORT_SCHEMA = vol.Schema({vol.Required(ATTR_FILE): cv.string})
+
+
+async def _export(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    first, last = call.data[ATTR_FROM], call.data[ATTR_TO]
+    if last < first:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="range_invalid")
+    return await async_export(coordinator, first, last)
+
+
+async def _import(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    return await async_import(coordinator, call.data[ATTR_FILE].strip())
+
+
 _SERVICES: dict[
     str, tuple[Callable[[ServiceCall], Awaitable[Any]], vol.Schema, SupportsResponse]
 ] = {
@@ -200,6 +218,8 @@ _SERVICES: dict[
         SupportsResponse.OPTIONAL,
     ),
     SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.NONE),
+    SERVICE_EXPORT: (_export, EXPORT_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_IMPORT: (_import, IMPORT_SCHEMA, SupportsResponse.OPTIONAL),
 }
 
 
