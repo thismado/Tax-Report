@@ -29,6 +29,8 @@ class TaxYearParameters:
     flat_rate_percent: float  # 0.03 % of the list price per km and month
     single_trip_percent: float  # 0.002 % of the list price per km and trip
     single_trip_max_trips: int  # at most 180 trips per year
+    # Months with a company car in this year (not a tax rate, but per year)
+    car_months: int = 12
 
     def as_dict(self) -> dict[str, Any]:
         """Return the parameters as a plain dict (without the year)."""
@@ -68,8 +70,9 @@ OVERRIDABLE_FIELDS: tuple[str, ...] = (
     "flat_rate_percent",
     "single_trip_percent",
     "single_trip_max_trips",
+    "car_months",
 )
-_INT_FIELDS = {"home_office_max_days", "single_trip_max_trips"}
+_INT_FIELDS = {"home_office_max_days", "single_trip_max_trips", "car_months"}
 
 
 def default_parameters(year: int) -> TaxYearParameters:

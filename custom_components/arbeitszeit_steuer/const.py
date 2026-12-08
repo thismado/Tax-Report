@@ -140,7 +140,6 @@ CONF_CAR_TRACKER: Final = "car_tracker"
 CONF_ODOMETER_SENSOR: Final = "odometer_sensor"
 CONF_LIST_PRICE: Final = "list_price"
 CONF_EV_FACTOR: Final = "ev_factor"
-CONF_CAR_MONTHS: Final = "car_months"
 
 CONF_TAX_OVERRIDES: Final = "tax_overrides"
 
@@ -189,7 +188,6 @@ DEFAULT_OPTIONS: Final[dict] = {
     CONF_TRIP_POSITION_SOURCE: POSITION_SOURCE_PERSON,
     CONF_LIST_PRICE: 0,
     CONF_EV_FACTOR: "1",
-    CONF_CAR_MONTHS: 12,
     CONF_TAX_OVERRIDES: {},
 }
 

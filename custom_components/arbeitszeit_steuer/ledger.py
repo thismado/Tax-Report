@@ -6,6 +6,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, tzinfo
+from typing import NamedTuple
 
 from .const import DayType, Location, Source
 from .logic.breaks import BreakRule, WorkTime, compute_work_time
@@ -32,6 +33,16 @@ CAR_REASON_ODOMETER = "odometer"
 CAR_REASON_DEFAULT = "default"
 
 
+class Span(NamedTuple):
+    """A session within a day (``session_id`` of the journal or the open session)."""
+
+    start: datetime
+    end: datetime
+    location: Location
+    session_id: str
+    is_open: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class DaySettings:
     """Settings that influence the evaluation of a day."""
@@ -50,7 +61,7 @@ class DaySummary:
     overridden_day_type: DayType | None
     manual_day_type: DayType | None  # user choice or calendar, None = automatic
     work: WorkTime
-    sessions: tuple[tuple[datetime, datetime, Location], ...]
+    sessions: tuple[Span, ...]
     open_since: datetime | None
     holiday: str | None
     company_car_used: bool | None  # only for office days
@@ -261,7 +272,8 @@ class Ledger:
         day_end = local_midnight(day + timedelta(days=1), self._tz)
         start = max(open_session.start, day_start)
         end = min(now, day_end)
-        if end <= start:
+        # A session that just started (zero length) still marks the day.
+        if end < start or start >= day_end:
             return None
         return start, end
 
@@ -297,20 +309,20 @@ class Ledger:
             return cached[1]
 
         sessions = self.sessions(day)
-        spans: list[tuple[datetime, datetime, Location]] = [
-            (s.start, s.end, s.location) for s in sessions
-        ]
+        spans: list[Span] = [Span(s.start, s.end, s.location, s.id) for s in sessions]
         if open_part is not None and open_session is not None:
-            spans.append((open_part[0], open_part[1], open_session.location))
-        spans.sort(key=lambda s: s[0])
+            spans.append(
+                Span(open_part[0], open_part[1], open_session.location, open_session.id, True)
+            )
+        spans.sort(key=lambda s: s.start)
 
         manual_break = sum(max(0, b.minutes) for b in self.breaks(day))
         work = compute_work_time(
-            [(start, end) for start, end, _ in spans], manual_break, settings.break_rule
+            [(s.start, s.end) for s in spans], manual_break, settings.break_rule
         )
 
         manual = self.manual_day_type(day)
-        resolved = resolve_day_type((loc for _, _, loc in spans), manual)
+        resolved = resolve_day_type((s.location for s in spans), manual)
         car_used, car_reason = self._company_car(day, resolved.day_type, settings.distance_km)
         readings = self.odometer_readings(day)
 
