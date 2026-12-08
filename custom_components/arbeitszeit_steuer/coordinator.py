@@ -122,6 +122,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self._lock = asyncio.Lock()
         # Called after a session started/ended: (event, location, at, source)
         self._session_listeners: list[Callable[[str, Location, datetime, Source], None]] = []
+        # Suggestions and notifications (set up after the coordinator)
+        self.assistant: Any = None
 
     # ------------------------------------------------------------------
     # Setup
@@ -388,6 +390,41 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             if dt_util.as_local(start).date() < self.today():
                 await self._async_rollover()
         self._publish()
+
+    # ------------------------------------------------------------------
+    # UI helpers (switches and selects)
+    # ------------------------------------------------------------------
+    @property
+    def preferred_location(self) -> Location:
+        """Location of the running session, else the last chosen one."""
+        if (current := self.open_session) is not None:
+            return current.location
+        raw = self.storage.state.get("preferred_location")
+        return Location(raw) if raw else Location.HOMEOFFICE
+
+    async def async_select_location(self, location: Location, source: Source = Source.UI) -> None:
+        """Choose the location; a running session changes the location."""
+        self.storage.state["preferred_location"] = location.value
+        await self.storage.async_save_state()
+        current = self.open_session
+        if current is not None and current.location != location:
+            await self.async_start(location, source=source)
+        else:
+            self._publish()
+
+    async def async_apple_home(self, location: Location, turn_on: bool) -> None:
+        """Stamp directly from an Apple Home switch and send feedback."""
+        if turn_on:
+            await self.async_start(location, source=Source.APPLE_HOME)
+            event = "start"
+        else:
+            current = self.open_session
+            if current is None or current.location != location:
+                return
+            await self.async_stop(source=Source.APPLE_HOME)
+            event = "stop"
+        if self.assistant is not None:
+            await self.assistant.async_stamp_feedback(event, location)
 
     # ------------------------------------------------------------------
     # Day type, corrections and breaks

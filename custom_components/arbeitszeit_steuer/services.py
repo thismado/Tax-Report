@@ -49,6 +49,7 @@ ATTR_TO = "bis"
 ATTR_FILE = "datei"
 
 DAY_TYPE_AUTO = "automatisch"
+DAY_TYPE_AUTO_ALIASES = {DAY_TYPE_AUTO, "automatic"}
 CAR_YES = "ja"
 CAR_NO = "nein"
 CAR_AUTO = "automatisch"
@@ -93,7 +94,7 @@ STOP_SCHEMA = vol.Schema({vol.Optional(ATTR_TIME): _local_datetime})
 SET_DAY_TYPE_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_DATE): cv.date,
-        vol.Optional(ATTR_TYPE): vol.In([DAY_TYPE_AUTO, *(dt.value for dt in DayType)]),
+        vol.Optional(ATTR_TYPE): vol.In([*DAY_TYPE_AUTO_ALIASES, *(dt.value for dt in DayType)]),
         vol.Optional(ATTR_COMPANY_CAR): vol.In([CAR_YES, CAR_NO, CAR_AUTO]),
         vol.Optional(ATTR_REASON): cv.string,
     }
@@ -150,7 +151,7 @@ async def _set_day_type(call: ServiceCall) -> None:
     coordinator = get_coordinator(call.hass)
     day_type: Any = UNCHANGED
     if (raw := call.data.get(ATTR_TYPE)) is not None:
-        day_type = None if raw == DAY_TYPE_AUTO else DayType(raw)
+        day_type = None if raw in DAY_TYPE_AUTO_ALIASES else DayType(raw)
     car: Any = UNCHANGED
     if (raw := call.data.get(ATTR_COMPANY_CAR)) is not None:
         car = {CAR_YES: True, CAR_NO: False, CAR_AUTO: None}[raw]

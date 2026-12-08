@@ -1,0 +1,656 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Person & Arbeitsorte",
+        "description": "Schritt 1 von 3. Die Home-Zone ist gesetzt.",
+        "data": {
+          "person": "Person",
+          "office_zone": "Büro-Zone",
+          "distance_km": "Entfernung Wohnung – erste Tätigkeitsstätte (volle km)"
+        },
+        "data_description": {
+          "office_zone": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an.",
+          "distance_km": "Kürzeste Straßenverbindung, nur volle Kilometer. Grundlage für Entfernungspauschale und Dienstwagen."
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "description": "Schritt 2 von 3.",
+        "data": {
+          "notify_service": "Dienst der Companion-App",
+          "reminder_time": "„Vergessen?“ um",
+          "forgotten_hours": "Vergessen nach",
+          "suggestion_reminder_minutes": "Vorschläge erinnern nach",
+          "evening_time": "Abendfrage um",
+          "evening_enabled": "Abendfrage „… stimmt das?“"
+        },
+        "data_description": {
+          "notify_service": "z. B. notify.mobile_app_iphone. Vorschläge kommen als Benachrichtigung mit Buttons.",
+          "reminder_time": "Bist du um diese Uhrzeit noch eingestempelt, fragt Home Assistant nach.",
+          "forgotten_hours": "Eine Sitzung, die länger läuft, gilt als vergessen.",
+          "suggestion_reminder_minutes": "0 = keine Erinnerung."
+        }
+      },
+      "workday": {
+        "title": "Arbeitstag & Abwesenheit",
+        "description": "Schritt 3 von 3. Erkennung, Dienstwagen und Ort-Aktionen folgen in den Optionen.",
+        "data": {
+          "workdays": "Arbeitstage",
+          "holiday_calendar": "Feiertagskalender (Integration „Feiertag“)",
+          "absence_calendars": "Abwesenheitskalender",
+          "keywords_vacation": "Stichwort Urlaub",
+          "keywords_sick": "Stichwort Krank",
+          "keywords_free": "Stichwort Frei",
+          "workday_entity": "Workday-Sensor (optional)"
+        },
+        "data_description": {
+          "holiday_calendar": "Jeder Eintrag in diesem Kalender macht den Tag frei.",
+          "absence_calendars": "Einträge mit den Stichworten unten setzen den Tagestyp.",
+          "keywords_vacation": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“.",
+          "workday_entity": "Ist er „aus“, ist heute kein Arbeitstag."
+        }
+      }
+    },
+    "error": {
+      "no_workdays": "Wähle mindestens einen Arbeitstag."
+    },
+    "abort": {
+      "single_instance_allowed": "Die Integration ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Was möchtest du ändern?",
+        "menu_options": {
+          "general": "Allgemein & Benachrichtigungen",
+          "workday": "Arbeitstag & Abwesenheit",
+          "worktime": "Arbeitszeit & Pausen",
+          "laptop": "Erkennung Homeoffice (Laptop)",
+          "office": "Erkennung Büro (Zone)",
+          "business_trip": "Erkennung Dienstreise",
+          "actions": "Aktionen je Ort",
+          "car": "Dienstwagen",
+          "tax": "Steuerparameter je Jahr"
+        }
+      },
+      "general": {
+        "title": "Allgemein & Benachrichtigungen",
+        "data": {
+          "person": "Person",
+          "office_zone": "Büro-Zone",
+          "distance_km": "Entfernung Wohnung – erste Tätigkeitsstätte (volle km)",
+          "notify_service": "Dienst der Companion-App",
+          "reminder_time": "„Vergessen?“ um",
+          "forgotten_hours": "Vergessen nach",
+          "suggestion_reminder_minutes": "Vorschläge erinnern nach",
+          "evening_time": "Abendfrage um",
+          "evening_enabled": "Abendfrage „… stimmt das?“",
+          "dashboard_path": "Pfad des Dashboards (Link in Benachrichtigungen)"
+        },
+        "data_description": {
+          "office_zone": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an.",
+          "distance_km": "Kürzeste Straßenverbindung, nur volle Kilometer. Grundlage für Entfernungspauschale und Dienstwagen.",
+          "notify_service": "z. B. notify.mobile_app_iphone. Vorschläge kommen als Benachrichtigung mit Buttons.",
+          "reminder_time": "Bist du um diese Uhrzeit noch eingestempelt, fragt Home Assistant nach.",
+          "forgotten_hours": "Eine Sitzung, die länger läuft, gilt als vergessen.",
+          "suggestion_reminder_minutes": "0 = keine Erinnerung.",
+          "dashboard_path": "z. B. /dashboard-arbeitszeit/0"
+        }
+      },
+      "workday": {
+        "title": "Arbeitstag & Abwesenheit",
+        "data": {
+          "workdays": "Arbeitstage",
+          "holiday_calendar": "Feiertagskalender (Integration „Feiertag“)",
+          "absence_calendars": "Abwesenheitskalender",
+          "keywords_vacation": "Stichwort Urlaub",
+          "keywords_sick": "Stichwort Krank",
+          "keywords_free": "Stichwort Frei",
+          "workday_entity": "Workday-Sensor (optional)"
+        },
+        "data_description": {
+          "holiday_calendar": "Jeder Eintrag in diesem Kalender macht den Tag frei.",
+          "absence_calendars": "Einträge mit den Stichworten unten setzen den Tagestyp.",
+          "keywords_vacation": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“.",
+          "workday_entity": "Ist er „aus“, ist heute kein Arbeitstag."
+        }
+      },
+      "worktime": {
+        "title": "Tagessoll & Pausenabzug",
+        "description": "Anwesenheit mit Pause bei diesem Soll: {presence} h. Lücken zwischen Sitzungen und nachgetragene Pausen zählen als Pause.",
+        "data": {
+          "daily_target_hours": "Soll je Arbeitstag",
+          "break_auto": "Automatischer Pausenabzug",
+          "break_threshold_1_hours": "Arbeitszeit über (Stufe 1)",
+          "break_minutes_1": "Pause (Stufe 1)",
+          "break_threshold_2_hours": "Arbeitszeit über (Stufe 2)",
+          "break_minutes_2": "Pause (Stufe 2)",
+          "break_round_up": "Erfasste Pausen aufrunden"
+        },
+        "data_description": {
+          "break_round_up": "Lücken zwischen Sitzungen und nachgetragene Pausen werden auf die volle Pause aufgerundet."
+        }
+      },
+      "laptop": {
+        "title": "Laptop im Heimnetz",
+        "description": "Live-Prüfung: {live}\n\nFirmenlaptops antworten oft nicht auf Ping und nutzen zufällige MAC-Adressen (WLAN-Datenschutz). Prüfe vor dem Einrichten, ob die Entität zuverlässig wechselt (siehe README).",
+        "data": {
+          "laptop_entity": "Laptop (device_tracker oder binary_sensor)",
+          "laptop_online_minutes": "Online gilt nach",
+          "laptop_offline_minutes": "Offline gilt nach"
+        },
+        "data_description": {
+          "laptop_entity": "Muss zuverlässig zwischen zu Hause/an und weg/aus wechseln."
+        }
+      },
+      "office": {
+        "title": "Büro-Zone",
+        "description": "Betreten und Verlassen der Büro-Zone erzeugen Vorschläge.",
+        "data": {
+          "office_zone": "Büro-Zone",
+          "office_zone_detection": "Büro-Zone für Vorschläge nutzen"
+        },
+        "data_description": {
+          "office_zone": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an."
+        }
+      },
+      "business_trip": {
+        "title": "Dienstreise",
+        "description": "Vorgeschlagene Startzeit ist das Verlassen der Home-Zone, Ende die Rückkehr.",
+        "data": {
+          "trip_calendar": "Kalender",
+          "trip_keyword": "Stichwort",
+          "trip_distance_rule": "Entfernungsregel",
+          "trip_distance_km": "Ab Entfernung",
+          "trip_position_source": "Position aus",
+          "car_tracker": "Dienstwagen-Position (optional)"
+        },
+        "data_description": {
+          "trip_distance_rule": "Verlässt du die Home-Zone weiter als die Entfernung, wird eine Dienstreise gestempelt.",
+          "car_tracker": "Ankunft und Abfahrt des Dienstwagens im Büro erscheinen in Benachrichtigung und Dashboard."
+        }
+      },
+      "actions": {
+        "title": "Aktionen je Ort",
+        "description": "Erlaubt sind Lichter, Schalter, Szenen und Skripte, auch mehrere. Szenen und Skripte werden auch beim Ende aktiviert.",
+        "data": {
+          "actions_homeoffice_start": "Homeoffice: beim Start einschalten",
+          "actions_homeoffice_end": "Homeoffice: beim Ende ausschalten",
+          "actions_office_start": "Büro: beim Start einschalten",
+          "actions_office_end": "Büro: beim Ende ausschalten",
+          "actions_business_trip_start": "Dienstreise: beim Start einschalten",
+          "actions_business_trip_end": "Dienstreise: beim Ende ausschalten"
+        }
+      },
+      "car": {
+        "title": "Dienstwagen",
+        "description": "Die Integration ist kein Fahrtenbuch. Sie zählt nur Bürotage mit Dienstwagen für die 0,002-%-Regel.",
+        "data": {
+          "odometer_sensor": "Kilometerstand-Sensor",
+          "list_price": "Bruttolistenpreis",
+          "ev_factor": "E-Auto-Faktor"
+        },
+        "data_description": {
+          "list_price": "Inländischer Bruttolistenpreis bei Erstzulassung inkl. Sonderausstattung.",
+          "ev_factor": "1 = Verbrenner, 0,5 = Hybrid/teures E-Auto, 0,25 = E-Auto unterhalb der Preisgrenze."
+        }
+      },
+      "tax": {
+        "title": "Steuerparameter",
+        "data": {
+          "tax_year": "Steuerjahr"
+        }
+      },
+      "tax_year": {
+        "title": "Steuerparameter {year}",
+        "description": "Vorgaben kommen aus der zentralen Parameterdatei; Änderungen gelten nur für {year}. Hilfe für die Steuererklärung, ersetzt keine Steuerberatung.",
+        "data": {
+          "home_office_rate": "Homeoffice-Pauschale je Tag",
+          "home_office_max_days": "Höchstens Tage",
+          "commute_rate_first_20_km": "Entfernungspauschale je km (km 1–20)",
+          "commute_rate_from_21_km": "Entfernungspauschale je km (ab km 21)",
+          "flat_rate_percent": "Dienstwagen pauschal (% je km und Monat)",
+          "single_trip_percent": "Dienstwagen Einzelbewertung (% je km und Fahrt)",
+          "single_trip_max_trips": "Höchstens Fahrten",
+          "car_months": "Monate mit Dienstwagen"
+        }
+      }
+    },
+    "error": {
+      "no_workdays": "Wähle mindestens einen Arbeitstag."
+    }
+  },
+  "selector": {
+    "weekday": {
+      "options": {
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
+      }
+    },
+    "position_source": {
+      "options": {
+        "person": "Person",
+        "car": "Dienstwagen"
+      }
+    },
+    "ev_factor": {
+      "options": {
+        "1": "1 (Verbrenner)",
+        "0.5": "0,5",
+        "0.25": "0,25"
+      }
+    },
+    "location": {
+      "options": {
+        "homeoffice": "Homeoffice",
+        "office": "Büro",
+        "business_trip": "Dienstreise"
+      }
+    },
+    "day_type": {
+      "options": {
+        "automatisch": "Automatisch",
+        "free": "Frei",
+        "homeoffice": "Homeoffice",
+        "office": "Büro",
+        "business_trip": "Dienstreise",
+        "vacation": "Urlaub",
+        "sick": "Krank"
+      }
+    },
+    "company_car": {
+      "options": {
+        "ja": "Ja",
+        "nein": "Nein (z. B. Rad)",
+        "automatisch": "Automatisch"
+      }
+    },
+    "answer": {
+      "options": {
+        "confirm": "Bestätigen",
+        "minus_15": "−15 min",
+        "plus_15": "+15 min",
+        "pause": "Pause",
+        "finished": "Feierabend",
+        "stop_now": "Jetzt beenden",
+        "no_car": "Ohne Dienstwagen (Rad)",
+        "ignore": "Ignorieren",
+        "homeoffice": "Homeoffice",
+        "office": "Büro",
+        "business_trip": "Dienstreise"
+      }
+    }
+  },
+  "device": {
+    "work": {
+      "name": "Arbeitszeit"
+    },
+    "tax_current": {
+      "name": "Steuer laufendes Jahr"
+    },
+    "tax_previous": {
+      "name": "Steuer Vorjahr"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "workday_today": {
+        "name": "Heute Arbeitstag",
+        "state_attributes": {
+          "grund": {
+            "name": "Grund",
+            "state": {
+              "workday": "Arbeitstag",
+              "not_a_workday": "Kein Arbeitstag",
+              "holiday": "Feiertag",
+              "workday_entity": "Workday-Sensor",
+              "vacation": "Urlaub",
+              "sick": "Krank",
+              "free": "Frei"
+            }
+          }
+        }
+      },
+      "forgotten": {
+        "name": "Ausstempeln vergessen"
+      }
+    },
+    "select": {
+      "work_location": {
+        "name": "Arbeitsort",
+        "state": {
+          "homeoffice": "Homeoffice",
+          "office": "Büro",
+          "business_trip": "Dienstreise"
+        }
+      },
+      "day_type_today": {
+        "name": "Tagestyp heute",
+        "state": {
+          "automatic": "Automatisch",
+          "free": "Frei",
+          "homeoffice": "Homeoffice",
+          "office": "Büro",
+          "business_trip": "Dienstreise",
+          "vacation": "Urlaub",
+          "sick": "Krank"
+        }
+      }
+    },
+    "switch": {
+      "work_active": {
+        "name": "Arbeit aktiv"
+      },
+      "apple_home_homeoffice": {
+        "name": "Stempel Homeoffice"
+      },
+      "apple_home_office": {
+        "name": "Stempel Büro"
+      },
+      "apple_home_business_trip": {
+        "name": "Stempel Dienstreise"
+      }
+    },
+    "sensor": {
+      "work_today": {
+        "name": "Arbeitszeit heute"
+      },
+      "work_week": {
+        "name": "Arbeitszeit Woche"
+      },
+      "work_month": {
+        "name": "Arbeitszeit Monat"
+      },
+      "work_year": {
+        "name": "Arbeitszeit Jahr"
+      },
+      "saldo_week": {
+        "name": "Saldo Woche"
+      },
+      "saldo_month": {
+        "name": "Saldo Monat"
+      },
+      "saldo_year": {
+        "name": "Saldo Jahr"
+      },
+      "current_session": {
+        "name": "Aktuelle Sitzung"
+      },
+      "open_suggestions": {
+        "name": "Offene Vorschläge",
+        "unit_of_measurement": "Vorschläge"
+      },
+      "target_reached": {
+        "name": "Soll erreicht um"
+      },
+      "home_office_days": {
+        "name": "Homeoffice-Tage",
+        "unit_of_measurement": "Tage"
+      },
+      "office_days": {
+        "name": "Bürotage",
+        "unit_of_measurement": "Tage"
+      },
+      "company_car_trips": {
+        "name": "Bürotage mit Dienstwagen",
+        "unit_of_measurement": "Fahrten"
+      },
+      "business_trip_days": {
+        "name": "Dienstreisetage",
+        "unit_of_measurement": "Tage"
+      },
+      "vacation_days": {
+        "name": "Urlaubstage",
+        "unit_of_measurement": "Tage"
+      },
+      "sick_days": {
+        "name": "Krankheitstage",
+        "unit_of_measurement": "Tage"
+      },
+      "home_office_allowance": {
+        "name": "Homeoffice-Pauschale"
+      },
+      "commute_allowance": {
+        "name": "Entfernungspauschale"
+      },
+      "flat_rate_value": {
+        "name": "Geldwerter Vorteil 0,03 %"
+      },
+      "single_trip_value": {
+        "name": "Geldwerter Vorteil 0,002 %"
+      },
+      "difference": {
+        "name": "Differenz zugunsten Einzelbewertung"
+      },
+      "remaining_trips": {
+        "name": "Verbleibende Fahrten bis 180",
+        "unit_of_measurement": "Fahrten"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Einstempeln",
+      "description": "Startet eine Sitzung; eine laufende an einem anderen Ort wird vorher beendet. Führt die Ort-Aktionen aus.",
+      "fields": {
+        "ort": {
+          "name": "Ort",
+          "description": "Arbeitsort der Sitzung."
+        },
+        "zeitpunkt": {
+          "name": "Zeitpunkt",
+          "description": "Uhrzeit (heute) wie 8:05 oder Datum und Uhrzeit. Leer = jetzt."
+        }
+      }
+    },
+    "stop": {
+      "name": "Ausstempeln",
+      "description": "Beendet die laufende Sitzung und führt die Ende-Aktionen aus.",
+      "fields": {
+        "zeitpunkt": {
+          "name": "Zeitpunkt",
+          "description": "Uhrzeit (heute) oder Datum und Uhrzeit. Leer = jetzt."
+        }
+      }
+    },
+    "set_tagestyp": {
+      "name": "Tagestyp setzen",
+      "description": "Urlaub, Krank, Frei oder Arbeitstyp setzen, auch rückwirkend; Rad statt Dienstwagen markieren.",
+      "fields": {
+        "datum": {
+          "name": "Datum",
+          "description": "Leer = heute."
+        },
+        "typ": {
+          "name": "Typ",
+          "description": "„Automatisch“ hebt die manuelle Wahl auf."
+        },
+        "dienstwagen_genutzt": {
+          "name": "Dienstwagen genutzt",
+          "description": "Nur für Bürotage: zählt für die 0,002-%-Regel und die 180 Fahrten."
+        },
+        "begruendung": {
+          "name": "Begründung",
+          "description": "Wird im Protokoll gespeichert."
+        }
+      }
+    },
+    "correct_session": {
+      "name": "Sitzung korrigieren",
+      "description": "Korrektur als neuer Eintrag, das Original bleibt erhalten. Ohne Sitzungs-ID wird eine Sitzung nachgetragen.",
+      "fields": {
+        "datum": {
+          "name": "Datum",
+          "description": "Tag der Sitzung."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Beginn."
+        },
+        "ende": {
+          "name": "Ende",
+          "description": "Ende; vor dem Start = am Folgetag."
+        },
+        "ort": {
+          "name": "Ort",
+          "description": "Arbeitsort."
+        },
+        "begruendung": {
+          "name": "Begründung",
+          "description": "Wird im Protokoll gespeichert."
+        },
+        "sitzung_id": {
+          "name": "Sitzungs-ID",
+          "description": "ID aus den Attributen von „Arbeitszeit heute“."
+        },
+        "loeschen": {
+          "name": "Löschen",
+          "description": "Sitzung als gelöscht markieren."
+        }
+      }
+    },
+    "add_pause": {
+      "name": "Pause nachtragen",
+      "description": "Pause als Zeitraum oder Dauer nachtragen; sie wird auf die volle Pause aufgerundet.",
+      "fields": {
+        "datum": {
+          "name": "Datum",
+          "description": "Leer = heute."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Beginn der Pause."
+        },
+        "ende": {
+          "name": "Ende",
+          "description": "Ende der Pause."
+        },
+        "dauer": {
+          "name": "Dauer",
+          "description": "Alternativ zur Uhrzeit."
+        },
+        "begruendung": {
+          "name": "Begründung",
+          "description": "Wird im Protokoll gespeichert."
+        }
+      }
+    },
+    "respond_suggestion": {
+      "name": "Vorschlag beantworten",
+      "description": "Offenen Vorschlag beantworten, z. B. per Dashboard-Button.",
+      "fields": {
+        "vorschlag_id": {
+          "name": "Vorschlags-ID",
+          "description": "Leer = neuester offener Vorschlag."
+        },
+        "antwort": {
+          "name": "Antwort",
+          "description": "Wie die Buttons der Benachrichtigung."
+        },
+        "zeitpunkt": {
+          "name": "Zeitpunkt",
+          "description": "Andere Uhrzeit statt der vorgeschlagenen."
+        }
+      }
+    },
+    "export": {
+      "name": "Exportieren",
+      "description": "CSV nach /config/arbeitszeit_steuer/export/: Sitzungen, Tage, Steuerübersicht.",
+      "fields": {
+        "von": {
+          "name": "Von",
+          "description": "Erster Tag."
+        },
+        "bis": {
+          "name": "Bis",
+          "description": "Letzter Tag."
+        }
+      }
+    },
+    "import_csv": {
+      "name": "Altdaten importieren",
+      "description": "CSV aus dem YAML-Paket einlesen (Datei unter /config/arbeitszeit_steuer/import/).",
+      "fields": {
+        "datei": {
+          "name": "Datei",
+          "description": "Dateiname im Import-Ordner."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Die Integration ist nicht geladen."
+    },
+    "time_in_future": {
+      "message": "{time} liegt zu weit in der Zukunft."
+    },
+    "no_open_session": {
+      "message": "Es läuft keine Sitzung."
+    },
+    "end_before_start": {
+      "message": "Das Ende liegt vor dem Start ({start})."
+    },
+    "start_before_end": {
+      "message": "Der neue Start liegt vor dem Ende der laufenden Sitzung ({time})."
+    },
+    "overlap": {
+      "message": "Überschneidung mit der Sitzung {start}–{end}."
+    },
+    "nothing_to_change": {
+      "message": "Es wurde nichts zum Ändern angegeben."
+    },
+    "cannot_delete_open_session": {
+      "message": "Die laufende Sitzung kann nicht gelöscht werden; stempel sie zuerst aus."
+    },
+    "unknown_session": {
+      "message": "Sitzung {session_id} wurde nicht gefunden."
+    },
+    "session_id_required": {
+      "message": "Zum Löschen wird die Sitzungs-ID benötigt."
+    },
+    "date_required": {
+      "message": "Bitte ein Datum angeben."
+    },
+    "start_end_required": {
+      "message": "Bitte Start und Ende angeben."
+    },
+    "location_required": {
+      "message": "Bitte einen Ort angeben."
+    },
+    "session_open": {
+      "message": "Für diesen Tag läuft noch eine Sitzung."
+    },
+    "break_required": {
+      "message": "Bitte Start und Ende oder eine Dauer angeben."
+    },
+    "no_open_suggestion": {
+      "message": "Es gibt keinen offenen Vorschlag."
+    },
+    "unknown_suggestion": {
+      "message": "Vorschlag {suggestion_id} wurde nicht gefunden."
+    },
+    "answer_not_possible": {
+      "message": "Die Antwort „{answer}“ passt nicht zu diesem Vorschlag."
+    },
+    "file_not_found": {
+      "message": "Datei {file} wurde nicht gefunden."
+    },
+    "invalid_file_name": {
+      "message": "Ungültiger Dateiname: {file}."
+    },
+    "unknown_csv_format": {
+      "message": "Das Format der Datei {file} wurde nicht erkannt."
+    },
+    "range_invalid": {
+      "message": "„Bis“ liegt vor „Von“."
+    }
+  }
+}

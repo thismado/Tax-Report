@@ -1,0 +1,147 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "workday_today": {
+        "default": "mdi:calendar-check",
+        "state": {
+          "off": "mdi:calendar-remove"
+        }
+      },
+      "forgotten": {
+        "default": "mdi:timer-alert-outline"
+      }
+    },
+    "select": {
+      "work_location": {
+        "default": "mdi:map-marker",
+        "state": {
+          "homeoffice": "mdi:home-account",
+          "office": "mdi:office-building",
+          "business_trip": "mdi:train-car"
+        }
+      },
+      "day_type_today": {
+        "default": "mdi:calendar-today",
+        "state": {
+          "vacation": "mdi:beach",
+          "sick": "mdi:emoticon-sick-outline",
+          "free": "mdi:calendar-blank",
+          "office": "mdi:office-building",
+          "homeoffice": "mdi:home-account",
+          "business_trip": "mdi:train-car"
+        }
+      }
+    },
+    "switch": {
+      "work_active": {
+        "default": "mdi:briefcase-outline",
+        "state": {
+          "on": "mdi:briefcase-clock"
+        }
+      },
+      "apple_home_homeoffice": {
+        "default": "mdi:home-account"
+      },
+      "apple_home_office": {
+        "default": "mdi:office-building"
+      },
+      "apple_home_business_trip": {
+        "default": "mdi:train-car"
+      }
+    },
+    "sensor": {
+      "work_today": {
+        "default": "mdi:clock-outline"
+      },
+      "work_week": {
+        "default": "mdi:calendar-week"
+      },
+      "work_month": {
+        "default": "mdi:calendar-month"
+      },
+      "work_year": {
+        "default": "mdi:calendar"
+      },
+      "saldo_week": {
+        "default": "mdi:scale-balance"
+      },
+      "saldo_month": {
+        "default": "mdi:scale-balance"
+      },
+      "saldo_year": {
+        "default": "mdi:scale-balance"
+      },
+      "current_session": {
+        "default": "mdi:timer-play-outline"
+      },
+      "open_suggestions": {
+        "default": "mdi:bell-badge-outline"
+      },
+      "target_reached": {
+        "default": "mdi:flag-checkered"
+      },
+      "home_office_days": {
+        "default": "mdi:home-account"
+      },
+      "office_days": {
+        "default": "mdi:office-building"
+      },
+      "company_car_trips": {
+        "default": "mdi:car-electric"
+      },
+      "business_trip_days": {
+        "default": "mdi:train-car"
+      },
+      "vacation_days": {
+        "default": "mdi:beach"
+      },
+      "sick_days": {
+        "default": "mdi:emoticon-sick-outline"
+      },
+      "home_office_allowance": {
+        "default": "mdi:cash"
+      },
+      "commute_allowance": {
+        "default": "mdi:cash"
+      },
+      "flat_rate_value": {
+        "default": "mdi:car-info"
+      },
+      "single_trip_value": {
+        "default": "mdi:car-info"
+      },
+      "difference": {
+        "default": "mdi:cash-plus"
+      },
+      "remaining_trips": {
+        "default": "mdi:counter"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "service": "mdi:play"
+    },
+    "stop": {
+      "service": "mdi:stop"
+    },
+    "set_tagestyp": {
+      "service": "mdi:calendar-edit"
+    },
+    "correct_session": {
+      "service": "mdi:pencil-clock"
+    },
+    "add_pause": {
+      "service": "mdi:coffee"
+    },
+    "respond_suggestion": {
+      "service": "mdi:bell-check"
+    },
+    "export": {
+      "service": "mdi:file-export"
+    },
+    "import_csv": {
+      "service": "mdi:file-import"
+    }
+  }
+}
