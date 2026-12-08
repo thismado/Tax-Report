@@ -508,7 +508,7 @@
         },
         "sitzung_id": {
           "name": "Session ID",
-          "description": "ID from the attributes of \"Working time today\"."
+          "description": "ID from the attributes of \"Working time Today\"."
         },
         "loeschen": {
           "name": "Delete",

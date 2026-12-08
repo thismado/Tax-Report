@@ -508,7 +508,7 @@
         },
         "sitzung_id": {
           "name": "Sitzungs-ID",
-          "description": "ID aus den Attributen von „Arbeitszeit heute“."
+          "description": "ID aus den Attributen von „Arbeitszeit Heute“."
         },
         "loeschen": {
           "name": "Löschen",
