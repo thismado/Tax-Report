@@ -290,6 +290,10 @@ die Sitzung, wird der passende offene Vorschlag hinfällig.
 
 ## Dashboard
 
+![Dashboard-Skizze](docs/skizzen/05-dashboard.png)
+
+*Skizze aus der Planung; das Beispiel unten ist in die Ansichten Heute, Saldo und Steuer aufgeteilt.*
+
 Ein Dashboard nur mit Standardkarten liegt unter
 [`examples/lovelace/arbeitszeit.yaml`](examples/lovelace/arbeitszeit.yaml):
 
