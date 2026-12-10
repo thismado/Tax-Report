@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Einrichtung und Optionen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6FB8}a:hover{color:#08507F}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2700px; box-sizing: border-box; padding: 48px; background: #E9EDF2; font-family: Inter, system-ui, sans-serif; color: #1B2430; display: flex; flex-direction: column; gap: 32px">
+  <header style="display: flex; flex-direction: column; gap: 10px">
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700">Einrichtung &amp; Optionen</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #4A5462; max-width: 1080px">Alles über die Oberfläche, keine YAML-Konfiguration. Die Pflichtangaben stecken in drei kurzen Einrichtungsschritten, alles Weitere in den Optionen. Entitäten wählst du aus Listen, nichts ist fest verdrahtet. Graue Werte sind Platzhalter.</p>
+  </header>
+
+  <sc-for list="{{ rows }}" as="row" hint-placeholder-count="2">
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">{{ row.title }}</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; align-items: start">
+        <sc-for list="{{ row.dialogs }}" as="dlg" hint-placeholder-count="4">
+          <article style="background: #FFFFFF; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.08), 0 6px 18px rgba(20,30,45,.08); display: flex; flex-direction: column; overflow: hidden">
+            <div style="padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 4px">
+              <p style="margin: 0; font-size: 12px; font-weight: 500; color: #4A5462">{{ dlg.step }}</p>
+              <h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600">{{ dlg.title }}</h3>
+            </div>
+            <sc-if value="{{ dlg.hasMenu }}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; flex-direction: column; margin-top: 4px">
+                <sc-for list="{{ dlg.menu }}" as="m" hint-placeholder-count="6">
+                  <button type="button" style="display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 10px 16px; border: 0; border-top: 1px solid #E3E7EC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1B2430; text-align: left">{{ m.label }}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A6472" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ dlg.hasFields }}" hint-placeholder-val="{{ true }}">
+              <div style="padding: 8px 16px 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+                <sc-for list="{{ dlg.fields }}" as="f" hint-placeholder-count="4">
+                  <div style="grid-column: span {{ f.span }}; min-width: 0">
+                    <sc-if value="{{ f.isHeading }}" hint-placeholder-val="{{ false }}">
+                      <p style="margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #1B2430">{{ f.label }}</p>
+                    </sc-if>
+                    <sc-if value="{{ f.isInput }}" hint-placeholder-val="{{ true }}">
+                      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.3; color: #4A5462">{{ f.label }}
+                        <input type="text" value="{{ f.value }}" placeholder="{{ f.ph }}" style="width: 100%; box-sizing: border-box; min-height: 38px; font: inherit; font-size: 14px; color: #1B2430; padding: 8px 10px; border: 1px solid #C9D0D8; border-radius: 8px; background: #FFFFFF">
+                      </label>
+                    </sc-if>
+                    <sc-if value="{{ f.isSelect }}" hint-placeholder-val="{{ false }}">
+                      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.3; color: #4A5462">{{ f.label }}
+                        <select style="width: 100%; box-sizing: border-box; min-height: 38px; font: inherit; font-size: 14px; color: {{ f.color }}; padding: 8px 6px; border: 1px solid #C9D0D8; border-radius: 8px; background: #FFFFFF"><option>{{ f.text }}</option></select>
+                      </label>
+                    </sc-if>
+                    <sc-if value="{{ f.isToggle }}" hint-placeholder-val="{{ false }}">
+                      <label style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 38px; font-size: 14px; color: #1B2430">{{ f.label }}
+                        <input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #0B6FB8; margin: 0">
+                      </label>
+                    </sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-for list="{{ dlg.notices }}" as="n" hint-placeholder-count="1">
+              <p style="margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; background: {{ n.bg }}; color: {{ n.fg }}">{{ n.text }}</p>
+            </sc-for>
+            <sc-if value="{{ dlg.hasSubmit }}" hint-placeholder-val="{{ true }}">
+              <div style="padding: 14px 16px 16px; display: flex; justify-content: flex-end">
+                <button type="button" style="font: inherit; font-size: 14px; font-weight: 600; color: #FFFFFF; background: #0B6FB8; border: 0; border-radius: 10px; padding: 10px 18px; min-height: 44px">{{ dlg.submit }}</button>
+              </div>
+            </sc-if>
+          </article>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2700}}'>
+class Component extends DCLogic {
+renderVals() {
+const F = (label, value, o) => {
+  o = o || {};
+  const kind = o.heading ? 'h' : o.toggle ? 't' : o.select ? 's' : 'i';
+  return {
+    label, span: o.half ? 1 : 2,
+    value: o.ph ? '' : value, ph: o.ph ? value : '',
+    text: value, color: o.ph ? '#6B7480' : '#1B2430',
+    isHeading: kind === 'h', isToggle: kind === 't', isSelect: kind === 's', isInput: kind === 'i'
+  };
+};
+const H = (label) => F(label, '', { heading: true });
+const info = (text) => ({ text, bg: '#E6F0F8', fg: '#0A4F84' });
+const ok = (text) => ({ text, bg: '#E5F3EA', fg: '#1B5E31' });
+const warn = (text) => ({ text, bg: '#FBEEDD', fg: '#7A3A06' });
+const D = (step, title, fields, notices, submit, menu) => ({
+  step, title, fields: fields || [], notices: notices || [],
+  submit: submit || '', menu: (menu || []).map((label) => ({ label })),
+  hasFields: !!(fields && fields.length), hasSubmit: !!submit, hasMenu: !!menu
+});
+return {
+  rows: [
+    { title: 'Einrichtung (einmalig, drei Schritte)', dialogs: [
+      D('Einrichtung · Schritt 1 von 3', 'Person & Arbeitsorte', [
+        F('Person', 'Person auswählen', { select: true, ph: true }),
+        F('Büro-Zone', 'Zone auswählen', { select: true, ph: true }),
+        F('Entfernung Wohnung – erste Tätigkeitsstätte (volle km)', 'z. B. 25', { ph: true })
+      ], [info('Die Home-Zone ist gesetzt. Die Büro-Zone legst du vorher unter Einstellungen › Bereiche & Zonen an.')], 'Weiter'),
+      D('Einrichtung · Schritt 2 von 3', 'Benachrichtigungen', [
+        F('Dienst der Companion-App', 'notify.mobile_app_… wählen', { select: true, ph: true }),
+        F('„Vergessen?“ um', '20:00', { half: true }),
+        F('Vergessen nach', '10 h', { half: true }),
+        F('Vorschläge erinnern', 'nach 30 min', { half: true }),
+        F('Abendfrage um', '21:00', { half: true }),
+        F('Abendfrage „… stimmt das?“', '', { toggle: true })
+      ], [], 'Weiter'),
+      D('Einrichtung · Schritt 3 von 3', 'Arbeitstag & Abwesenheit', [
+        F('Arbeitstage', 'Mo, Di, Mi, Do, Fr', { select: true }),
+        F('Feiertagskalender (Integration „Feiertag“)', 'Kalender wählen', { select: true, ph: true }),
+        F('Abwesenheitskalender (mehrere)', 'Kalender wählen', { select: true, ph: true }),
+        F('Stichwort Urlaub', 'Urlaub', { half: true }),
+        F('Stichwort Krank', 'krank', { half: true }),
+        F('Stichwort Frei', 'frei', { half: true }),
+        F('Workday (optional)', 'binary_sensor', { select: true, half: true, ph: true })
+      ], [info('Jeder Eintrag im Feiertagskalender macht den Tag frei. Erkennung, Dienstwagen und Ort-Aktionen folgen in den Optionen.')], 'Absenden'),
+      D('Optionen', 'Was möchtest du ändern?', null, null, '', [
+        'Allgemein & Benachrichtigungen', 'Arbeitstag & Abwesenheit', 'Arbeitszeit & Pausen', 'Erkennung Homeoffice (Laptop)',
+        'Erkennung Büro (Zone)', 'Erkennung Dienstreise', 'Aktionen je Ort', 'Dienstwagen', 'Steuerparameter je Jahr'
+      ])
+    ]},
+    { title: 'Optionen (jederzeit änderbar)', dialogs: [
+      D('Optionen › Erkennung Homeoffice', 'Laptop im Heimnetz', [
+        F('Laptop (device_tracker oder binary_sensor)', 'Entität wählen', { select: true, ph: true }),
+        F('Online gilt nach', '2 min', { half: true }),
+        F('Offline gilt nach', '10 min', { half: true })
+      ], [
+        ok('Live-Prüfung: Zustand „home“ seit 08:12.'),
+        warn('Firmenlaptops antworten oft nicht auf Ping und nutzen zufällige MAC-Adressen. Vor dem Einrichten prüfen, ob die Entität zuverlässig wechselt (README).')
+      ], 'Speichern'),
+      D('Optionen › Erkennung Dienstreise', 'Dienstreise', [
+        F('Kalender', 'Kalender wählen', { select: true, ph: true }),
+        F('Stichwort', 'Dienstreise'),
+        F('Entfernungsregel', '', { toggle: true }),
+        F('Ab Entfernung', '30 km', { half: true }),
+        F('Position aus', 'Person', { select: true, half: true }),
+        F('Dienstwagen-Position (optional)', 'device_tracker wählen', { select: true, ph: true })
+      ], [info('Vorgeschlagene Startzeit ist das Verlassen der Home-Zone, Ende die Rückkehr.')], 'Speichern'),
+      D('Optionen › Aktionen je Ort', 'Aktionen je Ort', [
+        H('Homeoffice'),
+        F('Beim Start an', 'Schreibtischlicht', { select: true, half: true }),
+        F('Beim Ende aus', 'Schreibtischlicht', { select: true, half: true }),
+        H('Büro'),
+        F('Beim Start an', 'keine', { select: true, half: true, ph: true }),
+        F('Beim Ende aus', 'keine', { select: true, half: true, ph: true }),
+        H('Dienstreise'),
+        F('Beim Start an', 'keine', { select: true, half: true, ph: true }),
+        F('Beim Ende aus', 'keine', { select: true, half: true, ph: true })
+      ], [info('Erlaubt sind Lichter, Schalter, Szenen und Skripte, auch mehrere.')], 'Speichern'),
+      D('Optionen › Dienstwagen · Steuerparameter', 'Dienstwagen & Steuerjahr', [
+        H('Dienstwagen'),
+        F('Kilometerstand-Sensor', 'Sensor wählen', { select: true, ph: true }),
+        F('Listenpreis €', 'z. B. 50.000', { half: true, ph: true }),
+        F('E-Auto-Faktor', '0,25', { select: true, half: true }),
+        H('Steuerparameter'),
+        F('Steuerjahr', '2026', { select: true, half: true }),
+        F('Homeoffice €/Tag', '6,00', { half: true }),
+        F('Max. Tage', '210', { half: true }),
+        F('Entfernung €/km', '0,38', { half: true }),
+        F('Pauschal %', '0,03', { half: true }),
+        F('Je Fahrt %', '0,002', { half: true }),
+        F('Max. Fahrten', '180', { half: true }),
+        F('Monate mit Wagen', '12', { half: true })
+      ], [info('Vorgaben je Jahr kommen aus einer zentralen Parameterdatei; Änderungen gelten nur für das gewählte Jahr.')], 'Speichern')
+    ]},
+    { title: 'Optionen › Arbeitszeit & Pausen', dialogs: [
+      D('Optionen › Arbeitszeit & Pausen', 'Tagessoll & Pausenabzug', [
+        H('Tagessoll'),
+        F('Soll je Arbeitstag', '8:00 h', { half: true }),
+        F('Anwesenheit mit Pause', '8:30 h', { half: true }),
+        H('Automatischer Pausenabzug'),
+        F('Arbeitszeit über', '6:00 h', { half: true }),
+        F('Pause', '30 min', { half: true }),
+        F('Arbeitszeit über', '9:00 h', { half: true }),
+        F('Pause', '45 min', { half: true }),
+        F('Erfasste Pausen aufrunden', '', { toggle: true })
+      ], [info('Lücken zwischen Sitzungen und nachgetragene Pausen zählen als Pause und werden auf die volle Pause aufgerundet.')], 'Speichern'),
+      D('Beispiele', 'So wird gerechnet', [], [
+        info('08:00–16:30 ohne Pause: 8:30 h − 30 min = 8:00 h'),
+        info('08:00–16:30, Pause 12:00–12:20: 8:10 h, Pause auf 30 min aufgerundet = 8:00 h'),
+        info('08:00–16:30, Pause 45 min: 7:45 h, kein weiterer Abzug'),
+        info('07:30–17:30, Pause 30 min: 9:30 h, 15 min fehlen = 9:15 h'),
+        warn('Randfall: 6:10 h ohne Pause ergibt 5:40 h')
+      ], '')
+    ]}
+  ]
+};
+}
+}
+</script>
+</body>
+</html>

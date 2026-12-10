@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Benachrichtigungen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6FB8}a:hover{color:#08507F}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1740px; box-sizing: border-box; padding: 48px; background: #E9EDF2; font-family: Inter, system-ui, sans-serif; color: #1B2430; display: flex; flex-direction: column; gap: 32px">
+  <header style="display: flex; flex-direction: column; gap: 10px">
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700">Benachrichtigungen auf dem iPhone</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #4A5462; max-width: 1080px">Gestempelt wird erst nach Bestätigung, und zwar mit dem Zeitpunkt des Ereignisses, nicht mit dem des Antippens. „−15 min“ und „+15 min“ ersetzen die Benachrichtigung (gleicher tag), ohne zu stempeln. „Ignorieren“: kein Stempel, dieser Auslöser fragt heute nicht mehr. Alle Uhrzeiten sind Beispiele.</p>
+  </header>
+
+  <sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">{{ row.title }}</h2>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start">
+        <sc-for list="{{ row.cards }}" as="card" hint-placeholder-count="5">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <p style="margin: 0; font-size: 13px; font-weight: 600; color: #4A5462">{{ card.step }}</p>
+            <article style="background: #FFFFFF; border-radius: 18px; box-shadow: 0 1px 2px rgba(20,30,45,.08), 0 6px 18px rgba(20,30,45,.08); overflow: hidden">
+              <div style="padding: 12px 14px 12px 14px; display: flex; flex-direction: column; gap: 6px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <span style="width: 20px; height: 20px; border-radius: 6px; background: #0B6FB8; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+                  <span style="font-size: 12px; font-weight: 500; color: #4A5462; letter-spacing: .02em">HOME ASSISTANT · jetzt</span>
+                </div>
+                <p style="margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600">{{ card.title }}</p>
+                <p style="margin: 0; font-size: 14px; line-height: 1.4; color: #3A4452">{{ card.body }}</p>
+              </div>
+              <sc-if value="{{ card.hasInput }}" hint-placeholder-val="{{ false }}">
+                <div style="border-top: 1px solid #E3E7EC; padding: 10px 12px; display: flex; gap: 8px; align-items: center; background: #F6F8FA">
+                  <label style="flex: 1; min-width: 0">
+                    <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Antwort</span>
+                    <input type="text" placeholder="{{ card.placeholder }}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #C9D0D8; border-radius: 10px; background: #FFFFFF; color: #1B2430">
+                  </label>
+                  <button type="button" style="font: inherit; font-size: 14px; font-weight: 600; color: #FFFFFF; background: #0B6FB8; border: 0; border-radius: 10px; padding: 8px 12px; min-height: 36px">Senden</button>
+                </div>
+              </sc-if>
+              <sc-for list="{{ card.actions }}" as="act" hint-placeholder-count="4">
+                <button type="button" style="display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; padding: 9px 14px; border: 0; border-top: 1px solid #E3E7EC; background: #FFFFFF; color: {{ act.color }}; font-weight: {{ act.weight }}">{{ act.label }}</button>
+              </sc-for>
+            </article>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1740}}'>
+class Component extends DCLogic {
+renderVals() {
+const P = (label) => ({ label, color: '#0B6FB8', weight: 600 });
+const N = (label) => ({ label, color: '#0B6FB8', weight: 400 });
+const M = (label) => ({ label, color: '#5A6472', weight: 400 });
+const adjust = (t) => [P('Bestätigen (' + t + ')'), N('−15 min'), N('+15 min'), N('Andere Zeit …')];
+const card = (step, title, body, actions, placeholder) => ({
+  step, title, body, actions: actions || [],
+  hasInput: !!placeholder, placeholder: placeholder || ''
+});
+return {
+  rows: [
+    { title: 'Einstempeln – Beispiel Homeoffice', cards: [
+      card('1 · Laptop seit 08:12 online', 'Homeoffice ab 08:12?', 'Laptop im Heimnetz online, du bist zu Hause.', adjust('08:12').concat([N('Anderer Ort'), M('Ignorieren')])),
+      card('2 · nach „+15 min“', 'Homeoffice ab 08:27?', 'Angepasst. Ereignis war: Laptop online um 08:12.', adjust('08:27').concat([N('Anderer Ort'), M('Ignorieren')])),
+      card('3 · nach „Andere Zeit …“', 'Homeoffice ab 08:12?', 'Uhrzeit eingeben, z. B. 8:05, 0805 oder 08.05.', [], '8:05'),
+      card('4 · ungültige Eingabe', '„8:75“ ist keine Uhrzeit', 'Bitte erneut eingeben. Der Vorschlag bleibt: Homeoffice ab 08:12.', [P('Bestätigen (08:12)'), N('Andere Zeit …'), M('Ignorieren')]),
+      card('5 · nach „Anderer Ort“', 'Welcher Ort ab 08:12?', 'Die Uhrzeit bleibt erhalten.', [N('Homeoffice'), N('Büro'), N('Dienstreise'), M('Abbrechen')])
+    ]},
+    { title: 'Pause, Feierabend, Ortswechsel', cards: [
+      card('Homeoffice · Laptop offline', 'Pause oder Feierabend?', 'Laptop seit 12:31 offline.', [P('Pause'), P('Feierabend'), N('Andere Zeit …'), M('Ignorieren')]),
+      card('nach „Andere Zeit …“ (12:45)', 'Ende 12:45: Pause oder Feierabend?', 'Pause: Kommt der Laptop zurück, fragt HA wieder. Feierabend: heute keine Nachfrage mehr.', [P('Pause'), P('Feierabend'), M('Abbrechen')]),
+      card('Büro · Zone verlassen', 'Feierabend um 16:45?', 'Büro-Zone um 16:45 verlassen.', adjust('16:45').concat([N('Pause'), M('Ignorieren')])),
+      card('Dienstreise · zurück zu Hause', 'Dienstreise beendet um 19:20?', 'Home-Zone um 19:20 erreicht.', adjust('19:20').concat([M('Ignorieren')])),
+      card('Ortswechsel · schon eingestempelt', 'Wechsel zu Büro ab 09:30?', 'Läuft: Homeoffice seit 07:10. Sie endet um 08:50 (Laptop offline).', adjust('09:30').concat([M('Ignorieren')]))
+    ]},
+    { title: 'Erinnerungen und Tagesabschluss', cards: [
+      card('30 min ohne Antwort', 'Erinnerung: Büro ab 07:58?', 'Noch offen. Bleibt es bis abends offen, wird es als „unbestätigt“ protokolliert.', [P('Bestätigen (07:58)'), N('Andere Zeit …'), M('Ignorieren')]),
+      card('20:00 · noch eingestempelt', 'Noch eingestempelt seit 07:58', 'Büro. Letztes Ereignis: Büro-Zone verlassen um 16:45.', [P('Feierabend um 16:45'), N('Andere Zeit …'), N('Jetzt beenden'), M('Ignorieren')]),
+      card('optional abends', 'Heute: Büro, 7,8 h – stimmt das?', '07:58–12:02 und 12:40–16:24, mit Dienstwagen.', [P('Stimmt'), N('Ohne Dienstwagen (Rad)'), N('Zeiten korrigieren …')]),
+      card('nach „Zeiten korrigieren …“', 'Zeiten für heute', 'Format: 8:00-12:00, 12:30-16:45. Das Original bleibt im Protokoll.', [], '8:00-12:00, 12:30-16:45'),
+      card('Hinweis ohne Buttons', 'Urlaubstag überschrieben', 'Der 23.12. war als Urlaub eingetragen. Durch die Sitzung 09:05–11:30 zählt er jetzt als Homeoffice-Tag.', [])
+    ]}
+  ]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Dashboard Arbeitszeit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6FB8}a:hover{color:#08507F}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 760px; background: #EEF1F5; font-family: Inter, system-ui, sans-serif; color: #1B2430; padding: 28px 20px 40px">
+  <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 30px; line-height: 1.2; font-weight: 700">Arbeitszeit</h1>
+        <p style="margin: 0; font-size: 14px; color: #4A5462">Beispielkarte aus Standardkarten (Kachel, Taste, Messanzeige, Markdown), keine HACS-Karten nötig.</p>
+      </div>
+      <p style="margin: 0; font-size: 14px; color: #4A5462">Dienstag, 8. Dezember · 11:54</p>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #3A4452">Stempeln</h2>
+        <div style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(20,30,45,.06)">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="width: 12px; height: 12px; border-radius: 50%; background: #2E8540"></span>
+            <span style="font-size: 20px; font-weight: 600">Eingestempelt</span>
+          </div>
+          <p style="margin: 0; font-size: 15px; color: #3A4452">Homeoffice seit 08:12 · 3:42 h</p>
+          <p style="margin: 0; font-size: 13px; color: #4A5462">8:00 h erreicht um 16:42 (inkl. 30 min Pause)</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #E5F3EA; color: #1B5E31">Heute Arbeitstag</span>
+            <span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #E6F0F8; color: #0A4F84">Tagestyp: Homeoffice</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <button type="button" style="font: inherit; min-height: 64px; border: 2px solid #0B6FB8; border-radius: 14px; background: #E6F0F8; color: #0A4F84; font-size: 15px; font-weight: 600">Homeoffice</button>
+          <button type="button" style="font: inherit; min-height: 64px; border: 1px solid #D5DBE2; border-radius: 14px; background: #FFFFFF; color: #1B2430; font-size: 15px; font-weight: 600">Büro</button>
+          <button type="button" style="font: inherit; min-height: 64px; border: 1px solid #D5DBE2; border-radius: 14px; background: #FFFFFF; color: #1B2430; font-size: 15px; font-weight: 600">Dienstreise</button>
+          <button type="button" style="font: inherit; min-height: 64px; border: 1px solid #D5DBE2; border-radius: 14px; background: #FFFFFF; color: #8A2A12; font-size: 15px; font-weight: 600">Feierabend</button>
+        </div>
+        <div style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(20,30,45,.06); border: 1px solid #F0C894">
+          <p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #7A3A06">Offener Vorschlag</p>
+          <p style="margin: 0; font-size: 16px; font-weight: 600">Pause oder Feierabend?</p>
+          <p style="margin: 0; font-size: 14px; color: #3A4452">Laptop seit 11:40 offline.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <button type="button" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #0B6FB8; color: #FFFFFF">Pause</button>
+            <button type="button" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #0B6FB8; color: #FFFFFF">Feierabend</button>
+            <button type="button" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 14px; border: 1px solid #C9D0D8; border-radius: 10px; background: #FFFFFF; color: #3A4452">Ignorieren</button>
+          </div>
+          <p style="margin: 0; font-size: 12px; color: #5A6472">Nur sichtbar, wenn ein Vorschlag offen ist.</p>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #3A4452">Arbeitszeit</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div style="background: #FFFFFF; border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.06)"><p style="margin: 0; font-size: 13px; color: #4A5462">Heute</p><p style="margin: 4px 0 0; font-size: 26px; font-weight: 700">3,7 h</p></div>
+          <div style="background: #FFFFFF; border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.06)"><p style="margin: 0; font-size: 13px; color: #4A5462">Woche</p><p style="margin: 4px 0 0; font-size: 26px; font-weight: 700">21,4 h</p></div>
+          <div style="background: #FFFFFF; border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.06)"><p style="margin: 0; font-size: 13px; color: #4A5462">Monat</p><p style="margin: 4px 0 0; font-size: 26px; font-weight: 700">44,6 h</p></div>
+          <div style="background: #FFFFFF; border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.06)"><p style="margin: 0; font-size: 13px; color: #4A5462">Jahr</p><p style="margin: 4px 0 0; font-size: 26px; font-weight: 700">1.598 h</p></div>
+        </div>
+        <div style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(20,30,45,.06)">
+          <p style="margin: 0; font-size: 16px; font-weight: 600">Jahresübersicht 2026</p>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Homeoffice-Tage</span><span style="font-weight: 600">112 von 210</span></div>
+            <div style="height: 8px; border-radius: 4px; background: #E3E7EC"><div style="width: 53%; height: 8px; border-radius: 4px; background: #0B6FB8"></div></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Bürotage</span><span style="font-weight: 600">86</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px; color: #3A4452"><span style="padding-left: 14px">davon mit Dienstwagen</span><span style="font-weight: 600">74</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Dienstreisetage</span><span style="font-weight: 600">9</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Urlaubstage</span><span style="font-weight: 600">27</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Krankheitstage</span><span style="font-weight: 600">3</span></div>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #3A4452">Steuer 2026</h2>
+        <div style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; box-shadow: 0 1px 2px rgba(20,30,45,.06)">
+          <p style="margin: 0; align-self: flex-start; font-size: 16px; font-weight: 600">Dienstwagen-Fahrten (Grenze 180)</p>
+          <svg role="img" aria-label="74 von 180 Fahrten, Ampel grün" width="220" height="124" viewBox="0 0 200 112">
+            <path d="M20 100 A80 80 0 0 1 169.28 60" fill="none" stroke="#E3E7EC" stroke-width="16"></path>
+            <path d="M169.28 60 A80 80 0 0 1 180 100" fill="none" stroke="#F2D27A" stroke-width="16"></path>
+            <path d="M20 100 A80 80 0 0 1 77.95 23.1" fill="none" stroke="#2E8540" stroke-width="16"></path>
+            <text x="100" y="92" text-anchor="middle" font-family="Inter, sans-serif" font-size="28" font-weight="700" fill="#1B2430">74</text>
+            <text x="100" y="108" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" fill="#4A5462">von 180 · noch 106</text>
+          </svg>
+          <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 12px; color: #3A4452">
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #2E8540"></span>grün unter 150</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #D9A400"></span>gelb 150–179</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #B3261E"></span>rot ab 180</span>
+          </div>
+        </div>
+        <div style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(20,30,45,.06)">
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>Homeoffice-Pauschale</span><span style="font-weight: 600">672,00 €</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>Entfernungspauschale</span><span style="font-weight: 600">817,00 €</span></div>
+          <div style="height: 1px; background: #E3E7EC"></div>
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>Geldwerter Vorteil 0,03 %</span><span style="font-weight: 600">1.125,00 €</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>Geldwerter Vorteil 0,002 %</span><span style="font-weight: 600">462,50 €</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: #1B5E31"><span style="font-weight: 600">Differenz zugunsten Einzelbewertung</span><span style="font-weight: 700">662,50 €</span></div>
+        </div>
+        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #4A5462">Hilfe für die Steuererklärung, ersetzt keine Steuerberatung. Eine zweite Karte zeigt dieselben Werte für das Vorjahr.</p>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

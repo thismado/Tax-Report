@@ -34,6 +34,7 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - [Export und Import](#export-und-import)
 - [Datenhaltung](#datenhaltung)
 - [Entwicklung](#entwicklung)
+- [Skizzen](docs/skizzen/README.md)
 
 ## Funktionen
 
@@ -440,6 +441,11 @@ werden gemeldet. Ein absoluter Pfad funktioniert nur, wenn er unter
 - **Tagesabschluss** um 23:55 Uhr. War Home Assistant aus, werden fehlende
   Tage beim Start nachgeholt. Eine Sitzung über Mitternacht wird geteilt.
 - Die Dateien sind Teil der normalen Home-Assistant-Sicherung.
+
+## Skizzen
+
+Die UI-Skizzen aus der Planung liegen unter [`docs/skizzen`](docs/skizzen/README.md):
+Funktionsüberblick, Benachrichtigungen, Einrichtung, Entitäten und Dashboard.
 
 ## Entwicklung
 

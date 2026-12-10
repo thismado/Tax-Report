@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Geräte, Entitäten und Services</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6FB8}a:hover{color:#08507F}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1820px; box-sizing: border-box; padding: 48px; background: #E9EDF2; font-family: Inter, system-ui, sans-serif; color: #1B2430; display: flex; flex-direction: column; gap: 32px">
+  <header style="display: flex; flex-direction: column; gap: 10px">
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700">Geräte, Entitäten &amp; Services</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #4A5462; max-width: 1080px">Drei Geräte gruppieren die Entitäten. Laufendes Jahr und Vorjahr sind feste Sensoren, damit die Werte im Januar für die Steuererklärung noch da sind. Beispielwerte mit 25 km, Listenpreis 50.000 € und E-Auto-Faktor 0,25.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start">
+    <sc-for list="{{ devices }}" as="dev" hint-placeholder-count="3">
+      <article style="background: #FFFFFF; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.08), 0 6px 18px rgba(20,30,45,.08); overflow: hidden">
+        <div style="padding: 18px 20px 12px; display: flex; flex-direction: column; gap: 2px">
+          <p style="margin: 0; font-size: 12px; font-weight: 500; color: #4A5462">Gerät</p>
+          <h2 style="margin: 0; font-size: 20px; font-weight: 600">{{ dev.name }}</h2>
+          <p style="margin: 0; font-size: 13px; color: #4A5462">{{ dev.sub }}</p>
+        </div>
+        <sc-for list="{{ dev.sections }}" as="sec" hint-placeholder-count="2">
+          <div style="border-top: 1px solid #E3E7EC">
+            <p style="margin: 0; padding: 12px 20px 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #4A5462">{{ sec.title }}</p>
+            <sc-for list="{{ sec.rows }}" as="r" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 20px">
+                <div style="display: flex; flex-direction: column; min-width: 0">
+                  <span style="font-size: 14px; line-height: 1.3">{{ r.name }}</span>
+                  <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #5A6472">{{ r.kind }}</span>
+                </div>
+                <span style="font-size: 14px; font-weight: 600; white-space: nowrap; color: {{ r.color }}">{{ r.value }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+        <sc-if value="{{ dev.hasNote }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 4px 20px 18px; padding: 10px 12px; border-radius: 10px; background: #E6F0F8; color: #0A4F84; font-size: 13px; line-height: 1.4">{{ dev.note }}</p>
+        </sc-if>
+      </article>
+    </sc-for>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,30,45,.08), 0 6px 18px rgba(20,30,45,.08); padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+    <h2 style="margin: 0; font-size: 20px; font-weight: 600">Services (Fallback für Kurzbefehl, Dashboard und Automationen)</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px">
+      <sc-for list="{{ services }}" as="s" hint-placeholder-count="8">
+        <div style="display: flex; flex-direction: column; gap: 3px; padding: 8px 0; border-top: 1px solid #E3E7EC">
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500; color: #0A4F84">{{ s.name }}</span>
+          <span style="font-size: 14px; line-height: 1.4">{{ s.desc }}</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #4A5462">{{ s.fields }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1820}}'>
+class Component extends DCLogic {
+renderVals() {
+const R = (name, kind, value, muted) => ({ name, kind, value, color: muted ? '#6B7480' : '#1B2430' });
+const taxRows = (v) => [
+  R('Homeoffice-Tage', 'sensor', v[0], !v[12]), R('Bürotage', 'sensor', v[1], !v[12]),
+  R('davon mit Dienstwagen', 'sensor', v[2], !v[12]), R('Dienstreisetage', 'sensor', v[3], !v[12]),
+  R('Urlaubstage', 'sensor', v[4], !v[12]), R('Krankheitstage', 'sensor', v[5], !v[12])
+];
+const moneyRows = (v) => [
+  R('Homeoffice-Pauschale', 'sensor · EUR', v[6], !v[12]), R('Entfernungspauschale', 'sensor · EUR', v[7], !v[12]),
+  R('Geldwerter Vorteil 0,03 %', 'sensor · EUR', v[8], !v[12]), R('Geldwerter Vorteil 0,002 %', 'sensor · EUR', v[9], !v[12]),
+  R('Differenz (Ersparnis)', 'sensor · EUR', v[10], !v[12]), R('Verbleibende Fahrten bis 180', 'sensor', v[11], !v[12])
+];
+const cur = ['112', '86', '74', '9', '27', '3', '672,00 €', '817,00 €', '1.125,00 €', '462,50 €', '662,50 €', '106', true];
+const prev = ['0', '0', '0', '0', '0', '0', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '180', false];
+return {
+  devices: [
+    { name: 'Arbeitszeit', sub: 'Stempeln, Zeiten, Status', hasNote: false, note: '', sections: [
+      { title: 'Steuerelemente', rows: [
+        R('Arbeit aktiv', 'switch', 'An'), R('Arbeitsort', 'select', 'Homeoffice'), R('Tagestyp heute', 'select', 'Homeoffice')
+      ]},
+      { title: 'Sensoren', rows: [
+        R('Arbeitszeit heute', 'sensor · h', '3,7 h'), R('Arbeitszeit Woche', 'sensor · h', '21,4 h'),
+        R('Arbeitszeit Monat', 'sensor · h', '44,6 h'), R('Arbeitszeit Jahr', 'sensor · h', '1.598 h'),
+        R('Aktuelle Sitzung', 'sensor · Zeitstempel', 'seit 08:12'), R('Offene Vorschläge', 'sensor', '1'),
+        R('Heute Arbeitstag', 'binary_sensor', 'Ja'), R('Ausstempeln vergessen', 'binary_sensor · Problem', 'Nein')
+      ]}
+    ]},
+    { name: 'Steuer laufendes Jahr', sub: 'Attribut jahr: 2026 · Stand heute', hasNote: false, note: '', sections: [
+      { title: 'Tage', rows: taxRows(cur) }, { title: 'Steuerwerte', rows: moneyRows(cur) }
+    ]},
+    { name: 'Steuer Vorjahr', sub: 'Attribut jahr: 2025 · abgeschlossen', hasNote: true,
+      note: 'Füllt sich ab 1. Januar 2027 automatisch mit 2026. Für 2025 gibt es nur Werte, wenn du Altdaten importierst.', sections: [
+      { title: 'Tage', rows: taxRows(prev) }, { title: 'Steuerwerte', rows: moneyRows(prev) }
+    ]}
+  ],
+  services: [
+    { name: 'arbeitszeit_steuer.start', desc: 'Startet eine Sitzung; eine laufende wird vorher beendet (Ortswechsel). Führt die Ort-Aktionen aus.', fields: 'ort, zeitpunkt (optional)' },
+    { name: 'arbeitszeit_steuer.stop', desc: 'Beendet die laufende Sitzung und führt die Ende-Aktionen aus.', fields: 'zeitpunkt (optional)' },
+    { name: 'arbeitszeit_steuer.set_tagestyp', desc: 'Urlaub, Krank, Frei oder Arbeitstyp setzen, auch rückwirkend; Rad statt Dienstwagen markieren.', fields: 'datum, typ, dienstwagen_genutzt (optional)' },
+    { name: 'arbeitszeit_steuer.correct_session', desc: 'Korrektur als neuer Eintrag, das Original bleibt erhalten.', fields: 'datum, start, ende, ort, begruendung, sitzung_id / loeschen (optional)' },
+    { name: 'arbeitszeit_steuer.respond_suggestion', desc: 'Offenen Vorschlag beantworten, z. B. per Dashboard-Button.', fields: 'vorschlag_id, antwort, zeitpunkt (optional)' },
+    { name: 'arbeitszeit_steuer.export', desc: 'CSV nach /config/arbeitszeit_steuer/export/: Sitzungen, Tage, Steuerübersicht.', fields: 'von, bis, format: csv' },
+    { name: 'arbeitszeit_steuer.import_csv', desc: 'Altdaten einlesen: CSV aus dem YAML-Paket, Numbers-Format folgt.', fields: 'datei' },
+    { name: 'arbeitszeit_steuer.compare_pdf', desc: 'Phase 2: Abgleich mit dem PDF des Arbeitgebers, Bericht als CSV und Benachrichtigung.', fields: 'datei' }
+  ]
+};
+}
+}
+</script>
+</body>
+</html>
