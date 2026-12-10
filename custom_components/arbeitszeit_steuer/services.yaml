@@ -140,11 +140,19 @@ respond_suggestion:
             - stop_now
             - no_car
             - ignore
+            - time
+            - other_location
+            - cancel
+            - ranges
             - homeoffice
             - office
             - business_trip
     zeitpunkt:
       example: "08:05"
+      selector:
+        text:
+    eingabe:
+      example: "8:00-12:00, 12:30-16:45"
       selector:
         text:
 

@@ -282,6 +282,10 @@
         "stop_now": "Jetzt beenden",
         "no_car": "Ohne Dienstwagen (Rad)",
         "ignore": "Ignorieren",
+        "time": "Andere Zeit",
+        "other_location": "Anderer Ort",
+        "cancel": "Abbrechen",
+        "ranges": "Zeiten korrigieren",
         "homeoffice": "Homeoffice",
         "office": "Büro",
         "business_trip": "Dienstreise"
@@ -565,6 +569,10 @@
         "zeitpunkt": {
           "name": "Zeitpunkt",
           "description": "Andere Uhrzeit statt der vorgeschlagenen."
+        },
+        "eingabe": {
+          "name": "Eingabe",
+          "description": "Text wie im Eingabefeld der Benachrichtigung, z. B. 8:05 oder 8:00-12:00, 12:30-16:45."
         }
       }
     },

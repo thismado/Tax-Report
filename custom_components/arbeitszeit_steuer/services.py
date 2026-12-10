@@ -48,6 +48,7 @@ ATTR_DELETE = "loeschen"
 ATTR_DURATION = "dauer"
 ATTR_SUGGESTION_ID = "vorschlag_id"
 ATTR_ANSWER = "antwort"
+ATTR_INPUT = "eingabe"
 ATTR_FROM = "von"
 ATTR_TO = "bis"
 ATTR_FILE = "datei"
@@ -206,6 +207,7 @@ RESPOND_SCHEMA = vol.Schema(
         vol.Optional(ATTR_SUGGESTION_ID): cv.string,
         vol.Required(ATTR_ANSWER): vol.In(ANSWERS),
         vol.Optional(ATTR_TIME): _local_datetime,
+        vol.Optional(ATTR_INPUT): cv.string,
     }
 )
 
@@ -213,7 +215,10 @@ RESPOND_SCHEMA = vol.Schema(
 async def _respond(call: ServiceCall) -> ServiceResponse:
     coordinator = get_coordinator(call.hass)
     suggestion = await coordinator.assistant.async_respond(
-        call.data.get(ATTR_SUGGESTION_ID), call.data[ATTR_ANSWER], call.data.get(ATTR_TIME)
+        call.data.get(ATTR_SUGGESTION_ID),
+        call.data[ATTR_ANSWER],
+        call.data.get(ATTR_TIME),
+        call.data.get(ATTR_INPUT),
     )
     current = coordinator.assistant.get(suggestion.id) or suggestion
     return {ATTR_SUGGESTION_ID: current.id, "status": current.status.value}

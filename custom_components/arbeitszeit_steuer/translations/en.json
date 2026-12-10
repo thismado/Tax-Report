@@ -282,6 +282,10 @@
         "stop_now": "End now",
         "no_car": "Without company car (bike)",
         "ignore": "Ignore",
+        "time": "Other time",
+        "other_location": "Other location",
+        "cancel": "Cancel",
+        "ranges": "Correct times",
         "homeoffice": "Home office",
         "office": "Office",
         "business_trip": "Business trip"
@@ -565,6 +569,10 @@
         "zeitpunkt": {
           "name": "Time",
           "description": "Other time than the suggested one."
+        },
+        "eingabe": {
+          "name": "Input",
+          "description": "Text as in the input field of the notification, e.g. 8:05 or 8:00-12:00, 12:30-16:45."
         }
       }
     },
