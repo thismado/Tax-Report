@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from custom_components.arbeitszeit_steuer.config_flow import PAGES
 from custom_components.arbeitszeit_steuer.const import CONF_EV_FACTOR, DEFAULT_OPTIONS
 from custom_components.arbeitszeit_steuer.settings import Settings
 
@@ -50,3 +51,21 @@ def test_ev_factor_option_values(stored: str, factor: float) -> None:
     """Option keys and the older dotted values give the factor."""
     settings = Settings.from_options({**DEFAULT_OPTIONS, CONF_EV_FACTOR: stored})
     assert settings.ev_factor == factor
+
+
+def test_options_pages_are_translated(hass) -> None:
+    """Every page, section and field of the options menu has a text."""
+    data = json.loads((TRANSLATIONS / "de.json").read_text(encoding="utf-8"))
+    steps = data["options"]["step"]
+    assert set(steps["init"]["menu_options"]) == set(PAGES)
+    missing = []
+    for page, sections in PAGES.items():
+        texts = steps[page]["sections"]
+        for item in sections:
+            section_texts = texts.get(item.key, {})
+            if "name" not in section_texts:
+                missing.append(f"{page}.{item.key}")
+            for field in item.schema(hass).schema:
+                if str(field) not in section_texts.get("data", {}):
+                    missing.append(f"{page}.{item.key}.{field}")
+    assert missing == []

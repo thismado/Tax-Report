@@ -64,143 +64,198 @@
       "init": {
         "title": "Was möchtest du ändern?",
         "menu_options": {
-          "general": "Allgemein & Benachrichtigungen",
-          "workday": "Arbeitstag & Abwesenheit",
-          "worktime": "Arbeitszeit & Pausen",
-          "laptop": "Erkennung Homeoffice (Laptop)",
-          "office": "Erkennung Büro (Zone)",
-          "business_trip": "Erkennung Dienstreise",
-          "actions": "Aktionen je Ort",
-          "car": "Dienstwagen",
-          "tax": "Steuerparameter je Jahr"
+          "general": "Allgemein",
+          "worktime": "Arbeitszeit & Arbeitstage",
+          "detection": "Erkennung",
+          "car_tax": "Dienstwagen & Steuer",
+          "actions": "Aktionen je Ort"
         }
       },
       "general": {
-        "title": "Allgemein & Benachrichtigungen",
-        "data": {
-          "person": "Person",
-          "office_zone": "Büro-Zone",
-          "distance_km": "Entfernung Wohnung – erste Tätigkeitsstätte (volle km)",
-          "notify_service": "Dienst der Companion-App",
-          "reminder_time": "„Vergessen?“ um",
-          "forgotten_hours": "Vergessen nach",
-          "suggestion_reminder_minutes": "Vorschläge erinnern nach",
-          "evening_time": "Abendfrage um",
-          "evening_enabled": "Abendfrage „… stimmt das?“",
-          "dashboard_path": "Pfad des Dashboards (Link in Benachrichtigungen)"
-        },
-        "data_description": {
-          "office_zone": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an.",
-          "distance_km": "Kürzeste Straßenverbindung, nur volle Kilometer. Grundlage für Entfernungspauschale und Dienstwagen.",
-          "notify_service": "z. B. notify.mobile_app_iphone. Vorschläge kommen als Benachrichtigung mit Buttons.",
-          "reminder_time": "Bist du um diese Uhrzeit noch eingestempelt, fragt Home Assistant nach.",
-          "forgotten_hours": "Eine Sitzung, die länger läuft, gilt als vergessen.",
-          "suggestion_reminder_minutes": "0 = keine Erinnerung.",
-          "dashboard_path": "z. B. /dashboard-arbeitszeit/0"
-        }
-      },
-      "workday": {
-        "title": "Arbeitstag & Abwesenheit",
-        "data": {
-          "workdays": "Arbeitstage",
-          "holiday_calendar": "Feiertagskalender (Integration „Feiertag“)",
-          "absence_calendars": "Abwesenheitskalender",
-          "keywords_vacation": "Stichwort Urlaub",
-          "keywords_sick": "Stichwort Krank",
-          "keywords_free": "Stichwort Frei",
-          "workday_entity": "Workday-Sensor (optional)"
-        },
-        "data_description": {
-          "holiday_calendar": "Jeder Eintrag in diesem Kalender macht den Tag frei.",
-          "absence_calendars": "Einträge mit den Stichworten unten setzen den Tagestyp.",
-          "keywords_vacation": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“.",
-          "workday_entity": "Ist er „aus“, ist heute kein Arbeitstag."
+        "title": "Allgemein",
+        "sections": {
+          "person": {
+            "name": "Person & Arbeitsweg",
+            "data": {
+              "person": "Person",
+              "distance_km": "Entfernung Wohnung – erste Tätigkeitsstätte (volle km)"
+            },
+            "data_description": {
+              "distance_km": "Kürzeste Straßenverbindung, nur volle Kilometer. Grundlage für Entfernungspauschale und Dienstwagen."
+            }
+          },
+          "notifications": {
+            "name": "Benachrichtigungen",
+            "description": "Vorschläge, Erinnerungen und Abendfrage kommen über die Companion-App.",
+            "data": {
+              "notify_service": "Dienst der Companion-App",
+              "reminder_time": "„Vergessen?“ um",
+              "forgotten_hours": "Vergessen nach",
+              "suggestion_reminder_minutes": "Vorschläge erinnern nach",
+              "evening_time": "Abendfrage um",
+              "evening_enabled": "Abendfrage „… stimmt das?“"
+            },
+            "data_description": {
+              "notify_service": "z. B. notify.mobile_app_iphone. Vorschläge kommen als Benachrichtigung mit Buttons.",
+              "reminder_time": "Bist du um diese Uhrzeit noch eingestempelt, fragt Home Assistant nach.",
+              "forgotten_hours": "Eine Sitzung, die länger läuft, gilt als vergessen.",
+              "suggestion_reminder_minutes": "0 = keine Erinnerung."
+            }
+          },
+          "dashboard": {
+            "name": "Dashboard",
+            "description": "Die Integration legt ihr Dashboard beim ersten Einrichten an. Gelöscht? Mit der Aktion „Dashboard anlegen“ neu anlegen.",
+            "data": {
+              "dashboard_path": "Pfad des Dashboards (Link in Benachrichtigungen)"
+            },
+            "data_description": {
+              "dashboard_path": "Standard: /arbeitszeit-steuer/0 (das angelegte Dashboard)."
+            }
+          }
         }
       },
       "worktime": {
-        "title": "Tagessoll & Pausenabzug",
+        "title": "Arbeitszeit & Arbeitstage",
         "description": "Anwesenheit mit Pause bei diesem Soll: {presence} h. Lücken zwischen Sitzungen und nachgetragene Pausen zählen als Pause.",
-        "data": {
-          "daily_target_hours": "Soll je Arbeitstag",
-          "break_auto": "Automatischer Pausenabzug",
-          "break_threshold_1_hours": "Arbeitszeit über (Stufe 1)",
-          "break_minutes_1": "Pause (Stufe 1)",
-          "break_threshold_2_hours": "Arbeitszeit über (Stufe 2)",
-          "break_minutes_2": "Pause (Stufe 2)",
-          "break_round_up": "Erfasste Pausen aufrunden"
-        },
-        "data_description": {
-          "break_round_up": "Lücken zwischen Sitzungen und nachgetragene Pausen werden auf die volle Pause aufgerundet."
+        "sections": {
+          "target": {
+            "name": "Tagessoll & Pausen",
+            "data": {
+              "daily_target_hours": "Soll je Arbeitstag",
+              "break_auto": "Automatischer Pausenabzug",
+              "break_threshold_1_hours": "Arbeitszeit über (Stufe 1)",
+              "break_minutes_1": "Pause (Stufe 1)",
+              "break_threshold_2_hours": "Arbeitszeit über (Stufe 2)",
+              "break_minutes_2": "Pause (Stufe 2)",
+              "break_round_up": "Erfasste Pausen aufrunden"
+            },
+            "data_description": {
+              "break_round_up": "Lücken zwischen Sitzungen und nachgetragene Pausen werden auf die volle Pause aufgerundet."
+            }
+          },
+          "workdays": {
+            "name": "Arbeitstage",
+            "data": {
+              "workdays": "Arbeitstage",
+              "workday_entity": "Workday-Sensor (optional)"
+            },
+            "data_description": {
+              "workday_entity": "Ist er „aus“, ist heute kein Arbeitstag."
+            }
+          },
+          "absence": {
+            "name": "Feiertage & Abwesenheit",
+            "description": "Kalendereinträge setzen den Tagestyp; eine Sitzung an dem Tag hat Vorrang.",
+            "data": {
+              "holiday_calendar": "Feiertagskalender (Integration „Feiertag“)",
+              "absence_calendars": "Abwesenheitskalender",
+              "keywords_vacation": "Stichwort Urlaub",
+              "keywords_sick": "Stichwort Krank",
+              "keywords_free": "Stichwort Frei"
+            },
+            "data_description": {
+              "holiday_calendar": "Jeder Eintrag in diesem Kalender macht den Tag frei.",
+              "absence_calendars": "Einträge mit den Stichworten unten setzen den Tagestyp.",
+              "keywords_vacation": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“."
+            }
+          }
         }
       },
-      "laptop": {
-        "title": "Laptop im Heimnetz",
-        "description": "Live-Prüfung: {live}\n\nFirmenlaptops antworten oft nicht auf Ping und nutzen zufällige MAC-Adressen (WLAN-Datenschutz). Prüfe vor dem Einrichten, ob die Entität zuverlässig wechselt (siehe README).",
-        "data": {
-          "laptop_entity": "Laptop (device_tracker oder binary_sensor)",
-          "laptop_online_minutes": "Online gilt nach",
-          "laptop_offline_minutes": "Offline gilt nach"
-        },
-        "data_description": {
-          "laptop_entity": "Muss zuverlässig zwischen zu Hause/an und weg/aus wechseln."
+      "detection": {
+        "title": "Erkennung",
+        "description": "Laptop jetzt: {live}",
+        "sections": {
+          "laptop": {
+            "name": "Homeoffice – Laptop im Heimnetz",
+            "description": "Firmenlaptops antworten oft nicht auf Ping und nutzen zufällige MAC-Adressen (WLAN-Datenschutz). Prüfe vor dem Einrichten, ob die Entität zuverlässig wechselt (siehe README).",
+            "data": {
+              "laptop_entity": "Laptop (device_tracker oder binary_sensor)",
+              "laptop_online_minutes": "Online gilt nach",
+              "laptop_offline_minutes": "Offline gilt nach"
+            },
+            "data_description": {
+              "laptop_entity": "Muss zuverlässig zwischen zu Hause/an und weg/aus wechseln."
+            }
+          },
+          "office": {
+            "name": "Büro – Zone",
+            "description": "Betreten und Verlassen der Büro-Zone erzeugen Vorschläge.",
+            "data": {
+              "office_zone": "Büro-Zone",
+              "office_zone_detection": "Büro-Zone für Vorschläge nutzen"
+            },
+            "data_description": {
+              "office_zone": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an."
+            }
+          },
+          "business_trip": {
+            "name": "Dienstreise",
+            "description": "Vorgeschlagene Startzeit ist das Verlassen der Home-Zone, Ende die Rückkehr.",
+            "data": {
+              "trip_calendar": "Kalender",
+              "trip_keyword": "Stichwort",
+              "trip_distance_rule": "Entfernungsregel",
+              "trip_distance_km": "Ab Entfernung",
+              "trip_position_source": "Position aus"
+            },
+            "data_description": {
+              "trip_distance_rule": "Verlässt du die Home-Zone weiter als die Entfernung, wird eine Dienstreise gestempelt."
+            }
+          }
         }
       },
-      "office": {
-        "title": "Büro-Zone",
-        "description": "Betreten und Verlassen der Büro-Zone erzeugen Vorschläge.",
-        "data": {
-          "office_zone": "Büro-Zone",
-          "office_zone_detection": "Büro-Zone für Vorschläge nutzen"
-        },
-        "data_description": {
-          "office_zone": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an."
-        }
-      },
-      "business_trip": {
-        "title": "Dienstreise",
-        "description": "Vorgeschlagene Startzeit ist das Verlassen der Home-Zone, Ende die Rückkehr.",
-        "data": {
-          "trip_calendar": "Kalender",
-          "trip_keyword": "Stichwort",
-          "trip_distance_rule": "Entfernungsregel",
-          "trip_distance_km": "Ab Entfernung",
-          "trip_position_source": "Position aus",
-          "car_tracker": "Dienstwagen-Position (optional)"
-        },
-        "data_description": {
-          "trip_distance_rule": "Verlässt du die Home-Zone weiter als die Entfernung, wird eine Dienstreise gestempelt.",
-          "car_tracker": "Ankunft und Abfahrt des Dienstwagens im Büro erscheinen in Benachrichtigung und Dashboard."
+      "car_tax": {
+        "title": "Dienstwagen & Steuer",
+        "sections": {
+          "car": {
+            "name": "Dienstwagen",
+            "description": "Die Integration ist kein Fahrtenbuch. Sie zählt nur Bürotage mit Dienstwagen für die 0,002-%-Regel.",
+            "data": {
+              "car_tracker": "Dienstwagen-Position (optional)",
+              "odometer_sensor": "Kilometerstand-Sensor",
+              "list_price": "Bruttolistenpreis",
+              "ev_factor": "E-Auto-Faktor"
+            },
+            "data_description": {
+              "car_tracker": "Ankunft und Abfahrt des Dienstwagens im Büro erscheinen in Benachrichtigung und Dashboard.",
+              "list_price": "Inländischer Bruttolistenpreis bei Erstzulassung inkl. Sonderausstattung.",
+              "ev_factor": "1 = Verbrenner, 0,5 = Hybrid/teures E-Auto, 0,25 = E-Auto unterhalb der Preisgrenze."
+            }
+          },
+          "tax": {
+            "name": "Steuerparameter anpassen",
+            "description": "Pauschalen und Prozentsätze kommen aus der zentralen Parameterdatei. Zum Anpassen ein Jahr wählen; nach dem Absenden folgt die Seite mit den Werten.",
+            "data": {
+              "tax_year": "Steuerjahr"
+            }
+          }
         }
       },
       "actions": {
         "title": "Aktionen je Ort",
         "description": "Erlaubt sind Lichter, Schalter, Szenen und Skripte, auch mehrere. Szenen und Skripte werden auch beim Ende aktiviert.",
-        "data": {
-          "actions_homeoffice_start": "Homeoffice: beim Start einschalten",
-          "actions_homeoffice_end": "Homeoffice: beim Ende ausschalten",
-          "actions_office_start": "Büro: beim Start einschalten",
-          "actions_office_end": "Büro: beim Ende ausschalten",
-          "actions_business_trip_start": "Dienstreise: beim Start einschalten",
-          "actions_business_trip_end": "Dienstreise: beim Ende ausschalten"
-        }
-      },
-      "car": {
-        "title": "Dienstwagen",
-        "description": "Die Integration ist kein Fahrtenbuch. Sie zählt nur Bürotage mit Dienstwagen für die 0,002-%-Regel.",
-        "data": {
-          "odometer_sensor": "Kilometerstand-Sensor",
-          "list_price": "Bruttolistenpreis",
-          "ev_factor": "E-Auto-Faktor"
-        },
-        "data_description": {
-          "list_price": "Inländischer Bruttolistenpreis bei Erstzulassung inkl. Sonderausstattung.",
-          "ev_factor": "1 = Verbrenner, 0,5 = Hybrid/teures E-Auto, 0,25 = E-Auto unterhalb der Preisgrenze."
-        }
-      },
-      "tax": {
-        "title": "Steuerparameter",
-        "data": {
-          "tax_year": "Steuerjahr"
+        "sections": {
+          "homeoffice": {
+            "name": "Homeoffice",
+            "data": {
+              "actions_homeoffice_start": "Beim Start einschalten",
+              "actions_homeoffice_end": "Beim Ende ausschalten"
+            }
+          },
+          "office": {
+            "name": "Büro",
+            "data": {
+              "actions_office_start": "Beim Start einschalten",
+              "actions_office_end": "Beim Ende ausschalten"
+            }
+          },
+          "business_trip": {
+            "name": "Dienstreise",
+            "data": {
+              "actions_business_trip_start": "Beim Start einschalten",
+              "actions_business_trip_end": "Beim Ende ausschalten"
+            }
+          }
         }
       },
       "tax_year": {
