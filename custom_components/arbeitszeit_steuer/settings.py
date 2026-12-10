@@ -15,6 +15,7 @@ from .const import (
     CONF_BREAK_THRESHOLD_1,
     CONF_BREAK_THRESHOLD_2,
     CONF_DAILY_TARGET_HOURS,
+    CONF_DASHBOARD_PATH,
     CONF_DISTANCE_KM,
     CONF_EV_FACTOR,
     CONF_FORGOTTEN_HOURS,
@@ -23,6 +24,7 @@ from .const import (
     CONF_TAX_OVERRIDES,
     CONF_WORKDAYS,
     DEFAULT_OPTIONS,
+    OLD_DEFAULT_DASHBOARD_PATH,
     WEEKDAYS,
     Location,
     conf_actions_end,
@@ -35,7 +37,10 @@ from .tax_params import TaxYearParameters, get_tax_parameters
 
 def merged_options(options: Mapping[str, Any]) -> dict[str, Any]:
     """Options with defaults for missing keys."""
-    return {**DEFAULT_OPTIONS, **options}
+    merged = {**DEFAULT_OPTIONS, **options}
+    if merged.get(CONF_DASHBOARD_PATH) == OLD_DEFAULT_DASHBOARD_PATH:
+        merged[CONF_DASHBOARD_PATH] = DEFAULT_OPTIONS[CONF_DASHBOARD_PATH]
+    return merged
 
 
 def parse_clock(value: Any, fallback: time) -> time:

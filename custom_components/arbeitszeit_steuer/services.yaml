@@ -176,3 +176,18 @@ import_csv:
       example: arbeitszeit_sitzungen.csv
       selector:
         text:
+
+create_dashboard:
+  fields:
+    url_path:
+      example: arbeitszeit-steuer
+      selector:
+        text:
+    titel:
+      example: Arbeitszeit
+      selector:
+        text:
+    nur_konfiguration:
+      default: false
+      selector:
+        boolean:

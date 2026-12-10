@@ -134,7 +134,7 @@ async def test_laptop_start_adjust_and_confirm(
         "Anderer Ort",
         "Ignorieren",
     ]
-    assert phone.last["data"]["url"] == "/dashboard-arbeitszeit/0"
+    assert phone.last["data"]["url"] == "/arbeitszeit-steuer/0"
     assert coordinator.data.open_suggestions == 1
 
     await phone.press("+15 min")
@@ -403,7 +403,7 @@ async def test_apple_home_feedback_with_car_arrival(
     assert phone.last["title"] == "Büro ab 07:58 gestempelt"
     assert "Dienstwagen angekommen um 07:52." in phone.last["message"]
     assert "actions" not in phone.last["data"]
-    assert phone.last["data"]["url"] == "/dashboard-arbeitszeit/0"
+    assert phone.last["data"]["url"] == "/arbeitszeit-steuer/0"
 
     freezer.move_to(_at(16, 50))
     hass.states.async_set(CAR, "not_home")

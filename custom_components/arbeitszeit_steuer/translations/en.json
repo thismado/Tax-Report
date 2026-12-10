@@ -599,6 +599,24 @@
           "description": "File name in the import folder."
         }
       }
+    },
+    "create_dashboard": {
+      "name": "Create dashboard",
+      "description": "Creates the dashboard with the cards of the integration again (e.g. after deleting it) or only returns the configuration.",
+      "fields": {
+        "url_path": {
+          "name": "URL",
+          "description": "Address of the dashboard with a hyphen, e.g. arbeitszeit-steuer."
+        },
+        "titel": {
+          "name": "Title",
+          "description": "Name in the sidebar."
+        },
+        "nur_konfiguration": {
+          "name": "Configuration only",
+          "description": "Create nothing, only return the configuration to paste into an own dashboard."
+        }
+      }
     }
   },
   "exceptions": {
@@ -670,6 +688,18 @@
     },
     "range_invalid": {
       "message": "\"To\" is before \"From\"."
+    },
+    "dashboard_exists": {
+      "message": "There is already a dashboard at /{url_path}."
+    },
+    "dashboard_failed": {
+      "message": "The dashboard could not be created: {error}"
+    }
+  },
+  "issues": {
+    "dashboard_not_created": {
+      "title": "Dashboard was not created",
+      "description": "Arbeitszeit & Steuer could not create its dashboard ({error}). The cards work anyway.\n\nTo do it by hand: Settings → Dashboards → Add dashboard → \"New dashboard from scratch\", address `arbeitszeit-steuer`. Then run `arbeitszeit_steuer.create_dashboard` with `nur_konfiguration: true` in Developer tools → Actions and paste the response into the raw configuration editor of the dashboard."
     }
   }
 }

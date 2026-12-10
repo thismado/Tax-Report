@@ -13,7 +13,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -22,6 +22,12 @@ from .assistant import ANSWERS
 from .const import DOMAIN, DayType, Location, Source
 from .coordinator import UNCHANGED, ArbeitszeitCoordinator
 from .csv_import import async_import
+from .dashboard import (
+    DASHBOARD_URL_PATH,
+    async_create_dashboard,
+    build_dashboard_config,
+    dashboard_exists,
+)
 from .export import async_export
 from .logic.time_input import parse_time_input
 
@@ -33,6 +39,7 @@ SERVICE_ADD_BREAK = "add_pause"
 SERVICE_RESPOND = "respond_suggestion"
 SERVICE_EXPORT = "export"
 SERVICE_IMPORT = "import_csv"
+SERVICE_CREATE_DASHBOARD = "create_dashboard"
 
 ATTR_LOCATION = "ort"
 ATTR_TIME = "zeitpunkt"
@@ -52,6 +59,9 @@ ATTR_INPUT = "eingabe"
 ATTR_FROM = "von"
 ATTR_TO = "bis"
 ATTR_FILE = "datei"
+ATTR_URL_PATH = "url_path"
+ATTR_TITLE = "titel"
+ATTR_CONFIG_ONLY = "nur_konfiguration"
 
 DAY_TYPE_AUTO = "automatisch"
 DAY_TYPE_AUTO_ALIASES = {DAY_TYPE_AUTO, "automatic"}
@@ -241,6 +251,40 @@ async def _import(call: ServiceCall) -> ServiceResponse:
     return await async_import(coordinator, call.data[ATTR_FILE].strip())
 
 
+CREATE_DASHBOARD_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_URL_PATH, default=DASHBOARD_URL_PATH): vol.All(
+            cv.string, vol.Match(r"^[a-z0-9]+(-[a-z0-9]+)+$")
+        ),
+        vol.Optional(ATTR_TITLE): cv.string,
+        vol.Optional(ATTR_CONFIG_ONLY, default=False): cv.boolean,
+    }
+)
+
+
+async def _create_dashboard(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    get_coordinator(hass)
+    url_path = call.data[ATTR_URL_PATH]
+    if call.data[ATTR_CONFIG_ONLY]:
+        return {"konfiguration": build_dashboard_config(hass.config.language)}
+    if dashboard_exists(hass, url_path):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="dashboard_exists",
+            translation_placeholders={"url_path": url_path},
+        )
+    try:
+        config = await async_create_dashboard(hass, url_path, call.data.get(ATTR_TITLE))
+    except HomeAssistantError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="dashboard_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
+    return {ATTR_URL_PATH: url_path, "link": f"/{url_path}/0", "konfiguration": config}
+
+
 _SERVICES: dict[
     str, tuple[Callable[[ServiceCall], Awaitable[Any]], vol.Schema, SupportsResponse]
 ] = {
@@ -256,6 +300,11 @@ _SERVICES: dict[
     SERVICE_RESPOND: (_respond, RESPOND_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_EXPORT: (_export, EXPORT_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_IMPORT: (_import, IMPORT_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_CREATE_DASHBOARD: (
+        _create_dashboard,
+        CREATE_DASHBOARD_SCHEMA,
+        SupportsResponse.OPTIONAL,
+    ),
 }
 
 

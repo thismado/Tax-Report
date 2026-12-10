@@ -142,6 +142,9 @@
     },
     "import_csv": {
       "service": "mdi:file-import"
+    },
+    "create_dashboard": {
+      "service": "mdi:view-dashboard-edit"
     }
   }
 }

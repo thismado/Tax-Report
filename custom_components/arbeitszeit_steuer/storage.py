@@ -34,6 +34,8 @@ EMPTY_STATE: dict[str, Any] = {
     "suppressions": {},
     "last_closed_day": None,
     "notified": {},
+    # set once the dashboard was created (never created again automatically)
+    "dashboard_created": False,
 }
 
 

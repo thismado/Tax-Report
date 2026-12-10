@@ -159,6 +159,9 @@ POSITION_SOURCE_CAR: Final = "car"
 
 WEEKDAYS: Final = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
+# default of version 0.1 (YAML example dashboard), replaced by the created one
+OLD_DEFAULT_DASHBOARD_PATH: Final = "/dashboard-arbeitszeit/0"
+
 DEFAULT_OPTIONS: Final[dict] = {
     CONF_DISTANCE_KM: 0,
     CONF_REMINDER_TIME: "20:00:00",
@@ -166,7 +169,7 @@ DEFAULT_OPTIONS: Final[dict] = {
     CONF_SUGGESTION_REMINDER_MINUTES: 30,
     CONF_EVENING_ENABLED: True,
     CONF_EVENING_TIME: "21:00:00",
-    CONF_DASHBOARD_PATH: "/dashboard-arbeitszeit/0",
+    CONF_DASHBOARD_PATH: "/arbeitszeit-steuer/0",
     CONF_WORKDAYS: ["mon", "tue", "wed", "thu", "fri"],
     CONF_ABSENCE_CALENDARS: [],
     CONF_KEYWORDS_VACATION: "Urlaub",

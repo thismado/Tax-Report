@@ -599,6 +599,24 @@
           "description": "Dateiname im Import-Ordner."
         }
       }
+    },
+    "create_dashboard": {
+      "name": "Dashboard anlegen",
+      "description": "Legt das Dashboard mit den Karten der Integration erneut an (z. B. nach dem Löschen) oder gibt nur die Konfiguration zurück.",
+      "fields": {
+        "url_path": {
+          "name": "URL",
+          "description": "Adresse des Dashboards mit Bindestrich, z. B. arbeitszeit-steuer."
+        },
+        "titel": {
+          "name": "Titel",
+          "description": "Name in der Seitenleiste."
+        },
+        "nur_konfiguration": {
+          "name": "Nur Konfiguration",
+          "description": "Nichts anlegen, nur die Konfiguration zum Einfügen in ein eigenes Dashboard zurückgeben."
+        }
+      }
     }
   },
   "exceptions": {
@@ -670,6 +688,18 @@
     },
     "range_invalid": {
       "message": "„Bis“ liegt vor „Von“."
+    },
+    "dashboard_exists": {
+      "message": "Es gibt schon ein Dashboard unter /{url_path}."
+    },
+    "dashboard_failed": {
+      "message": "Das Dashboard konnte nicht angelegt werden: {error}"
+    }
+  },
+  "issues": {
+    "dashboard_not_created": {
+      "title": "Dashboard wurde nicht angelegt",
+      "description": "Arbeitszeit & Steuer konnte sein Dashboard nicht anlegen ({error}). Die Karten funktionieren trotzdem.\n\nSo geht es von Hand: Einstellungen → Dashboards → Dashboard hinzufügen → „Neues Dashboard von Grund auf“, Adresse `arbeitszeit-steuer`. Dann unter Entwicklerwerkzeuge → Aktionen `arbeitszeit_steuer.create_dashboard` mit `nur_konfiguration: true` ausführen und die Antwort im Raw-Konfigurationseditor des Dashboards einfügen."
     }
   }
 }
