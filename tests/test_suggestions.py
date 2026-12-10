@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
@@ -133,7 +134,7 @@ async def test_laptop_start_adjust_and_confirm(
         "Anderer Ort",
         "Ignorieren",
     ]
-    assert phone.last["data"]["url"] == "/dashboard-arbeitszeit/0"
+    assert phone.last["data"]["url"] == "/arbeitszeit-steuer/0"
     assert coordinator.data.open_suggestions == 1
 
     await phone.press("+15 min")
@@ -402,7 +403,7 @@ async def test_apple_home_feedback_with_car_arrival(
     assert phone.last["title"] == "Büro ab 07:58 gestempelt"
     assert "Dienstwagen angekommen um 07:52." in phone.last["message"]
     assert "actions" not in phone.last["data"]
-    assert phone.last["data"]["url"] == "/dashboard-arbeitszeit/0"
+    assert phone.last["data"]["url"] == "/arbeitszeit-steuer/0"
 
     freezer.move_to(_at(16, 50))
     hass.states.async_set(CAR, "not_home")
@@ -562,3 +563,86 @@ async def test_respond_service_errors(
         await hass.services.async_call(
             DOMAIN, "respond_suggestion", {"antwort": "confirm"}, blocking=True
         )
+
+
+async def test_discard_makes_stop_suggestion_obsolete(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    world: None,
+    phone: Phone,
+) -> None:
+    """Discarding the running session ends its open stop suggestion."""
+    entry = await setup_integration(at="2026-03-02T07:58:00+01:00", **OPTIONS)
+    coordinator = entry.runtime_data
+    session = await coordinator.async_start(Location.OFFICE, source=Source.APPLE_HOME)
+    freezer.move_to(_at(9, 0))
+    hass.states.async_set(PERSON, "Büro")
+    await hass.async_block_till_done()
+    hass.states.async_set(PERSON, "not_home")
+    await hass.async_block_till_done()
+    stop = next(s for s in coordinator.open_suggestions() if s.kind == SuggestionKind.STOP)
+    await hass.services.async_call(
+        DOMAIN, "correct_session", {"sitzung_id": session.id, "loeschen": True}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert coordinator.open_session is None
+    assert coordinator.assistant.get(stop.id).status == SuggestionStatus.OBSOLETE
+
+
+async def test_card_answers_via_service(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    world: None,
+    phone: Phone,
+) -> None:
+    """The sensor lists the buttons; the card answers them through the service."""
+    entry = await setup_integration(at="2026-03-02T08:00:00+01:00", **OPTIONS)
+    coordinator = entry.runtime_data
+    await _laptop(hass, freezer, "home", _at(8, 12), 2)
+    sensor = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_open_suggestions"
+    )
+    (item,) = hass.states.get(sensor).attributes["vorschlaege"]
+    assert item["nachricht"]
+    assert [(a["antwort"], a["titel"], a["eingabe"]) for a in item["antworten"]] == [
+        ("confirm", "Bestätigen (08:12)", None),
+        ("minus_15", "−15 min", None),
+        ("plus_15", "+15 min", None),
+        ("time", "Andere Zeit …", "8:05"),
+        ("other_location", "Anderer Ort", None),
+        ("ignore", "Ignorieren", None),
+    ]
+
+    # other location → the card shows the locations
+    await hass.services.async_call(
+        DOMAIN,
+        "respond_suggestion",
+        {"vorschlag_id": item["id"], "antwort": "other_location"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    (item,) = hass.states.get(sensor).attributes["vorschlaege"]
+    assert [a["antwort"] for a in item["antworten"]] == [
+        "homeoffice",
+        "office",
+        "business_trip",
+        "cancel",
+    ]
+    await hass.services.async_call(
+        DOMAIN,
+        "respond_suggestion",
+        {"vorschlag_id": item["id"], "antwort": "cancel"},
+        blocking=True,
+    )
+    # other time from the time field of the card
+    await hass.services.async_call(
+        DOMAIN,
+        "respond_suggestion",
+        {"vorschlag_id": item["id"], "antwort": "time", "zeitpunkt": "08:03"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert coordinator.open_session.start == _at(8, 3)
+    assert coordinator.open_session.location == Location.HOMEOFFICE

@@ -10,7 +10,7 @@ Uhrzeiten und Zahlen sind Beispiele.
 | [Benachrichtigungen](02-benachrichtigungen.png) | Vorschläge auf dem iPhone: Einstempeln, Pause/Feierabend, Ortswechsel, Erinnerungen |
 | [Einrichtung & Optionen](03-einrichtung.png) | Einrichtungsassistent in drei Schritten und die Optionen |
 | [Geräte, Entitäten & Services](04-entitaeten.png) | Die drei Geräte, ihre Sensoren und die Services |
-| [Dashboard](05-dashboard.png) | Beispiel-Dashboard aus Standardkarten |
+| [Dashboard](05-dashboard.png) | Dashboard-Entwurf (Planung noch mit Standardkarten) |
 
 ## Abweichungen der Umsetzung
 
@@ -24,9 +24,15 @@ Die Skizzen sind der Planungsstand. Umgesetzt ist es mit diesen Unterschieden:
   „Arbeitszeit Heute“.
 - **Export:** Der Service `export` hat nur `von` und `bis`; das Format ist
   immer CSV.
-- **Dashboard:** Das echte Beispiel liegt unter
+- **Dashboard:** Die Integration legt das Dashboard beim Einrichten selbst an
+  (Ansichten Heute, Saldo und Steuer) und nutzt eigene Karten statt reiner
+  Standardkarten: Status, Vorschläge, Korrigieren und Steuer. Die
+  Konfiguration steht unter
   [`examples/lovelace/arbeitszeit.yaml`](../../examples/lovelace/arbeitszeit.yaml).
-  Es ist in die Ansichten Heute, Saldo und Steuer aufgeteilt.
+  Die Formular-Skripte der Skizze sind durch die Korrektur-Karte ersetzt.
+- **Optionen:** Statt neun Menüpunkten gibt es fünf (Allgemein, Arbeitszeit &
+  Arbeitstage, Erkennung, Dienstwagen & Steuer, Aktionen je Ort) mit
+  aufklappbaren Abschnitten. Der Dienstwagen-Tracker steht beim Dienstwagen.
 
 ## Dateien
 

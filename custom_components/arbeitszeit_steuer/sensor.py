@@ -237,6 +237,7 @@ class OpenSuggestionsSensor(WorkSensor):
                     "ort": s.location.value if s.location else None,
                     "zeit": _clock(s.proposed_at),
                     "text": assistant.describe(s) if assistant else None,
+                    **(assistant.card_content(s) if assistant else {}),
                 }
                 for s in self.coordinator.open_suggestions()
             ]

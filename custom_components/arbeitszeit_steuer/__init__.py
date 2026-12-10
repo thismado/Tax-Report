@@ -12,10 +12,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .assistant import SuggestionAssistant
+from .cards import async_setup_cards
 from .const import DOMAIN
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
+from .dashboard import async_ensure_dashboard
 from .detectors import Detectors
 from .services import async_setup_services
+from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -28,8 +31,10 @@ PLATFORMS: list[Platform] = [
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the services."""
+    """Register the services, the cards and their WebSocket commands."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    await async_setup_cards(hass)
     return True
 
 
@@ -47,6 +52,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+
+    # first setup: create the dashboard once; afterwards it belongs to the user
+    if await async_ensure_dashboard(hass, coordinator.storage.state):
+        await coordinator.storage.async_save_state()
     return True
 
 

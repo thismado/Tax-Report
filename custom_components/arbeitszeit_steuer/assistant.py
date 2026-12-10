@@ -71,6 +71,10 @@ ANSWERS: Final = (
     ANSWER_STOP_NOW,
     ANSWER_NO_CAR,
     ANSWER_IGNORE,
+    ANSWER_TIME,
+    ANSWER_OTHER_LOCATION,
+    ANSWER_CANCEL,
+    ANSWER_RANGES,
     *(loc.value for loc in Location),
 )
 
@@ -361,6 +365,23 @@ class SuggestionAssistant:
         """Short text of a suggestion (title of the notification)."""
         return self.content(s)[0]
 
+    def card_content(self, s: Suggestion) -> dict[str, Any]:
+        """Message and answers of a suggestion for the suggestions card."""
+        _title, message, actions = self.content(s)
+        prefix = f"{ACTION_PREFIX}_"
+        suffix = f"_{s.short_id}"
+        answers = []
+        for action in actions:
+            code = action["action"].removeprefix(prefix).removesuffix(suffix)
+            answers.append(
+                {
+                    "antwort": _CODES[code],
+                    "titel": action["title"],
+                    "eingabe": action.get("textInputPlaceholder"),
+                }
+            )
+        return {"nachricht": message, "antworten": answers}
+
     def content(self, s: Suggestion) -> tuple[str, str, list[dict[str, Any]]]:
         """Title, message and buttons of a suggestion."""
         t = clock(s.proposed_at)
@@ -582,6 +603,7 @@ class SuggestionAssistant:
                 message = f"{message}\n{AWAY_HINT}"
         await self._async_store(s)
         await self._async_send({"title": title, "message": message, "data": data})
+        self.coordinator.publish()  # cards show the changed buttons
 
     async def _async_clear(self, s: Suggestion) -> None:
         await self._async_send({"message": "clear_notification", "data": {"tag": self._tag(s)}})
@@ -623,9 +645,17 @@ class SuggestionAssistant:
         return str(err) or "Unbekannter Fehler."
 
     async def async_respond(
-        self, suggestion_id: str | None, answer: str, at: datetime | None = None
+        self,
+        suggestion_id: str | None,
+        answer: str,
+        at: datetime | None = None,
+        text: str | None = None,
     ) -> Suggestion:
-        """Answer from the service (latest open suggestion if no id)."""
+        """Answer from the service or a card (latest open suggestion if no id).
+
+        ``text`` is the text input of a button (time, time ranges) like in the
+        notification; for ``time`` the time of ``at`` is used without a text.
+        """
         if suggestion_id:
             suggestion = self.get(suggestion_id)
             if suggestion is None or suggestion.status != SuggestionStatus.OPEN:
@@ -635,7 +665,12 @@ class SuggestionAssistant:
             if not open_items:
                 raise _error("no_open_suggestion")
             suggestion = open_items[-1]
-        await self.async_answer(suggestion, answer, at=at)
+        if answer == ANSWER_TIME and text is None and at is not None:
+            text = dt_util.as_local(at).strftime("%H:%M")
+        if answer in (ANSWER_TIME, ANSWER_RANGES):
+            await self.async_answer(suggestion, answer, reply_text=text)
+        else:
+            await self.async_answer(suggestion, answer, at=at)
         return suggestion
 
     async def async_answer(

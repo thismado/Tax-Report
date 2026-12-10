@@ -64,143 +64,198 @@
       "init": {
         "title": "What do you want to change?",
         "menu_options": {
-          "general": "General & notifications",
-          "workday": "Working day & absence",
-          "worktime": "Working time & breaks",
-          "laptop": "Home office detection (laptop)",
-          "office": "Office detection (zone)",
-          "business_trip": "Business trip detection",
-          "actions": "Actions per location",
-          "car": "Company car",
-          "tax": "Tax parameters per year"
+          "general": "General",
+          "worktime": "Working time & working days",
+          "detection": "Detection",
+          "car_tax": "Company car & tax",
+          "actions": "Actions per location"
         }
       },
       "general": {
-        "title": "General & notifications",
-        "data": {
-          "person": "Person",
-          "office_zone": "Office zone",
-          "distance_km": "Distance home – first place of work (full km)",
-          "notify_service": "Companion app notify service",
-          "reminder_time": "\"Forgotten?\" at",
-          "forgotten_hours": "Forgotten after",
-          "suggestion_reminder_minutes": "Remind of suggestions after",
-          "evening_time": "Evening check at",
-          "evening_enabled": "Evening check \"… is that right?\"",
-          "dashboard_path": "Dashboard path (link in notifications)"
-        },
-        "data_description": {
-          "office_zone": "Create the zone first under Settings › Areas & zones.",
-          "distance_km": "Shortest road distance in full km. Used for the commuting allowance and the company car.",
-          "notify_service": "e.g. notify.mobile_app_iphone. Suggestions arrive as notifications with buttons.",
-          "reminder_time": "If you are still clocked in at this time, Home Assistant asks.",
-          "forgotten_hours": "A session running longer counts as forgotten.",
-          "suggestion_reminder_minutes": "0 = no reminder.",
-          "dashboard_path": "e.g. /dashboard-arbeitszeit/0"
-        }
-      },
-      "workday": {
-        "title": "Working day & absence",
-        "data": {
-          "workdays": "Working days",
-          "holiday_calendar": "Holiday calendar (Holiday integration)",
-          "absence_calendars": "Absence calendars",
-          "keywords_vacation": "Keyword vacation",
-          "keywords_sick": "Keyword sick",
-          "keywords_free": "Keyword free",
-          "workday_entity": "Workday sensor (optional)"
-        },
-        "data_description": {
-          "holiday_calendar": "Every event in this calendar makes the day free.",
-          "absence_calendars": "Events with the keywords below set the day type.",
-          "keywords_vacation": "Separate several with commas. Matches at the start of a word.",
-          "workday_entity": "If it is off, today is no working day."
+        "title": "General",
+        "sections": {
+          "person": {
+            "name": "Person & commute",
+            "data": {
+              "person": "Person",
+              "distance_km": "Distance home – first place of work (full km)"
+            },
+            "data_description": {
+              "distance_km": "Shortest road distance in full km. Used for the commuting allowance and the company car."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "description": "Suggestions, reminders and the evening check arrive via the companion app.",
+            "data": {
+              "notify_service": "Companion app notify service",
+              "reminder_time": "\"Forgotten?\" at",
+              "forgotten_hours": "Forgotten after",
+              "suggestion_reminder_minutes": "Remind of suggestions after",
+              "evening_time": "Evening check at",
+              "evening_enabled": "Evening check \"… is that right?\""
+            },
+            "data_description": {
+              "notify_service": "e.g. notify.mobile_app_iphone. Suggestions arrive as notifications with buttons.",
+              "reminder_time": "If you are still clocked in at this time, Home Assistant asks.",
+              "forgotten_hours": "A session running longer counts as forgotten.",
+              "suggestion_reminder_minutes": "0 = no reminder."
+            }
+          },
+          "dashboard": {
+            "name": "Dashboard",
+            "description": "The integration creates its dashboard on the first setup. Deleted? Create it again with the action \"Create dashboard\".",
+            "data": {
+              "dashboard_path": "Dashboard path (link in notifications)"
+            },
+            "data_description": {
+              "dashboard_path": "Default: /arbeitszeit-steuer/0 (the created dashboard)."
+            }
+          }
         }
       },
       "worktime": {
-        "title": "Daily target & breaks",
+        "title": "Working time & working days",
         "description": "Presence including break for this target: {presence} h. Gaps between sessions and entered breaks count as break.",
-        "data": {
-          "daily_target_hours": "Target per working day",
-          "break_auto": "Automatic break deduction",
-          "break_threshold_1_hours": "Working time above (level 1)",
-          "break_minutes_1": "Break (level 1)",
-          "break_threshold_2_hours": "Working time above (level 2)",
-          "break_minutes_2": "Break (level 2)",
-          "break_round_up": "Round recorded breaks up"
-        },
-        "data_description": {
-          "break_round_up": "Gaps between sessions and entered breaks are topped up to the full break."
+        "sections": {
+          "target": {
+            "name": "Daily target & breaks",
+            "data": {
+              "daily_target_hours": "Target per working day",
+              "break_auto": "Automatic break deduction",
+              "break_threshold_1_hours": "Working time above (level 1)",
+              "break_minutes_1": "Break (level 1)",
+              "break_threshold_2_hours": "Working time above (level 2)",
+              "break_minutes_2": "Break (level 2)",
+              "break_round_up": "Round recorded breaks up"
+            },
+            "data_description": {
+              "break_round_up": "Gaps between sessions and entered breaks are topped up to the full break."
+            }
+          },
+          "workdays": {
+            "name": "Working days",
+            "data": {
+              "workdays": "Working days",
+              "workday_entity": "Workday sensor (optional)"
+            },
+            "data_description": {
+              "workday_entity": "If it is off, today is no working day."
+            }
+          },
+          "absence": {
+            "name": "Holidays & absence",
+            "description": "Calendar events set the day type; a session on that day takes precedence.",
+            "data": {
+              "holiday_calendar": "Holiday calendar (Holiday integration)",
+              "absence_calendars": "Absence calendars",
+              "keywords_vacation": "Keyword vacation",
+              "keywords_sick": "Keyword sick",
+              "keywords_free": "Keyword free"
+            },
+            "data_description": {
+              "holiday_calendar": "Every event in this calendar makes the day free.",
+              "absence_calendars": "Events with the keywords below set the day type.",
+              "keywords_vacation": "Separate several with commas. Matches at the start of a word."
+            }
+          }
         }
       },
-      "laptop": {
-        "title": "Laptop on the home network",
-        "description": "Live check: {live}\n\nCompany laptops often do not answer pings and use random MAC addresses. Check that the entity switches reliably before using it (see README).",
-        "data": {
-          "laptop_entity": "Laptop (device_tracker or binary_sensor)",
-          "laptop_online_minutes": "Online after",
-          "laptop_offline_minutes": "Offline after"
-        },
-        "data_description": {
-          "laptop_entity": "Must switch reliably between home/on and away/off."
+      "detection": {
+        "title": "Detection",
+        "description": "Laptop now: {live}",
+        "sections": {
+          "laptop": {
+            "name": "Home office – laptop on the home network",
+            "description": "Company laptops often do not answer pings and use random MAC addresses. Check that the entity switches reliably before using it (see README).",
+            "data": {
+              "laptop_entity": "Laptop (device_tracker or binary_sensor)",
+              "laptop_online_minutes": "Online after",
+              "laptop_offline_minutes": "Offline after"
+            },
+            "data_description": {
+              "laptop_entity": "Must switch reliably between home/on and away/off."
+            }
+          },
+          "office": {
+            "name": "Office – zone",
+            "description": "Entering and leaving the office zone create suggestions.",
+            "data": {
+              "office_zone": "Office zone",
+              "office_zone_detection": "Use the office zone for suggestions"
+            },
+            "data_description": {
+              "office_zone": "Create the zone first under Settings › Areas & zones."
+            }
+          },
+          "business_trip": {
+            "name": "Business trip",
+            "description": "Start is leaving the home zone, end is the return.",
+            "data": {
+              "trip_calendar": "Calendar",
+              "trip_keyword": "Keyword",
+              "trip_distance_rule": "Distance rule",
+              "trip_distance_km": "From distance",
+              "trip_position_source": "Position from"
+            },
+            "data_description": {
+              "trip_distance_rule": "Leaving home further than the distance stamps a business trip."
+            }
+          }
         }
       },
-      "office": {
-        "title": "Office zone",
-        "description": "Entering and leaving the office zone create suggestions.",
-        "data": {
-          "office_zone": "Office zone",
-          "office_zone_detection": "Use the office zone for suggestions"
-        },
-        "data_description": {
-          "office_zone": "Create the zone first under Settings › Areas & zones."
-        }
-      },
-      "business_trip": {
-        "title": "Business trip",
-        "description": "Start is leaving the home zone, end is the return.",
-        "data": {
-          "trip_calendar": "Calendar",
-          "trip_keyword": "Keyword",
-          "trip_distance_rule": "Distance rule",
-          "trip_distance_km": "From distance",
-          "trip_position_source": "Position from",
-          "car_tracker": "Company car position (optional)"
-        },
-        "data_description": {
-          "trip_distance_rule": "Leaving home further than the distance stamps a business trip.",
-          "car_tracker": "Arrival and departure of the company car at the office appear in notifications and on the dashboard."
+      "car_tax": {
+        "title": "Company car & tax",
+        "sections": {
+          "car": {
+            "name": "Company car",
+            "description": "This integration is not a logbook. It only counts office days with the company car for the 0.002 % rule.",
+            "data": {
+              "car_tracker": "Company car position (optional)",
+              "odometer_sensor": "Odometer sensor",
+              "list_price": "Gross list price",
+              "ev_factor": "EV factor"
+            },
+            "data_description": {
+              "car_tracker": "Arrival and departure of the company car at the office appear in notifications and on the dashboard.",
+              "list_price": "Domestic gross list price at first registration incl. extras.",
+              "ev_factor": "1 = combustion, 0.5 = hybrid/expensive EV, 0.25 = EV below the price limit."
+            }
+          },
+          "tax": {
+            "name": "Adjust tax parameters",
+            "description": "Allowances and rates come from the central parameter file. To adjust them choose a year; the page with the values follows after submitting.",
+            "data": {
+              "tax_year": "Tax year"
+            }
+          }
         }
       },
       "actions": {
         "title": "Actions per location",
         "description": "Lights, switches, scenes and scripts are allowed. Scenes and scripts are activated at the end too.",
-        "data": {
-          "actions_homeoffice_start": "Home office: switch on at start",
-          "actions_homeoffice_end": "Home office: switch off at end",
-          "actions_office_start": "Office: switch on at start",
-          "actions_office_end": "Office: switch off at end",
-          "actions_business_trip_start": "Business trip: switch on at start",
-          "actions_business_trip_end": "Business trip: switch off at end"
-        }
-      },
-      "car": {
-        "title": "Company car",
-        "description": "This integration is not a logbook. It only counts office days with the company car for the 0.002 % rule.",
-        "data": {
-          "odometer_sensor": "Odometer sensor",
-          "list_price": "Gross list price",
-          "ev_factor": "EV factor"
-        },
-        "data_description": {
-          "list_price": "Domestic gross list price at first registration incl. extras.",
-          "ev_factor": "1 = combustion, 0.5 = hybrid/expensive EV, 0.25 = EV below the price limit."
-        }
-      },
-      "tax": {
-        "title": "Tax parameters",
-        "data": {
-          "tax_year": "Tax year"
+        "sections": {
+          "homeoffice": {
+            "name": "Home office",
+            "data": {
+              "actions_homeoffice_start": "Switch on at start",
+              "actions_homeoffice_end": "Switch off at end"
+            }
+          },
+          "office": {
+            "name": "Office",
+            "data": {
+              "actions_office_start": "Switch on at start",
+              "actions_office_end": "Switch off at end"
+            }
+          },
+          "business_trip": {
+            "name": "Business trip",
+            "data": {
+              "actions_business_trip_start": "Switch on at start",
+              "actions_business_trip_end": "Switch off at end"
+            }
+          }
         }
       },
       "tax_year": {
@@ -282,6 +337,10 @@
         "stop_now": "End now",
         "no_car": "Without company car (bike)",
         "ignore": "Ignore",
+        "time": "Other time",
+        "other_location": "Other location",
+        "cancel": "Cancel",
+        "ranges": "Correct times",
         "homeoffice": "Home office",
         "office": "Office",
         "business_trip": "Business trip"
@@ -508,17 +567,17 @@
         },
         "sitzung_id": {
           "name": "Session ID",
-          "description": "ID from the attributes of \"Working time Today\"."
+          "description": "ID from the correction card or the attributes of \"Working time Today\"."
         },
         "loeschen": {
           "name": "Delete",
-          "description": "Mark the session as deleted."
+          "description": "Mark the session as deleted; the running session is discarded (no working time)."
         }
       }
     },
     "add_pause": {
       "name": "Add break",
-      "description": "Add a break as a time range or duration; it is topped up to the full break.",
+      "description": "Add a break as a time range or duration (topped up to the full break) or delete one by its ID.",
       "fields": {
         "datum": {
           "name": "Date",
@@ -539,6 +598,14 @@
         "begruendung": {
           "name": "Reason",
           "description": "Stored in the journal."
+        },
+        "pause_id": {
+          "name": "Break ID",
+          "description": "Only for deleting: ID from the correction card."
+        },
+        "loeschen": {
+          "name": "Delete",
+          "description": "Remove an added break."
         }
       }
     },
@@ -557,6 +624,10 @@
         "zeitpunkt": {
           "name": "Time",
           "description": "Other time than the suggested one."
+        },
+        "eingabe": {
+          "name": "Input",
+          "description": "Text as in the input field of the notification, e.g. 8:05 or 8:00-12:00, 12:30-16:45."
         }
       }
     },
@@ -583,6 +654,24 @@
           "description": "File name in the import folder."
         }
       }
+    },
+    "create_dashboard": {
+      "name": "Create dashboard",
+      "description": "Creates the dashboard with the cards of the integration again (e.g. after deleting it) or only returns the configuration.",
+      "fields": {
+        "url_path": {
+          "name": "URL",
+          "description": "Address of the dashboard with a hyphen, e.g. arbeitszeit-steuer."
+        },
+        "titel": {
+          "name": "Title",
+          "description": "Name in the sidebar."
+        },
+        "nur_konfiguration": {
+          "name": "Configuration only",
+          "description": "Create nothing, only return the configuration to paste into an own dashboard."
+        }
+      }
     }
   },
   "exceptions": {
@@ -607,11 +696,14 @@
     "nothing_to_change": {
       "message": "Nothing to change was given."
     },
-    "cannot_delete_open_session": {
-      "message": "The running session cannot be deleted; clock out first."
-    },
     "unknown_session": {
       "message": "Session {session_id} was not found."
+    },
+    "unknown_break": {
+      "message": "Break {break_id} was not found."
+    },
+    "break_id_required": {
+      "message": "Deleting needs the break ID."
     },
     "session_id_required": {
       "message": "Deleting needs the session ID."
@@ -651,6 +743,18 @@
     },
     "range_invalid": {
       "message": "\"To\" is before \"From\"."
+    },
+    "dashboard_exists": {
+      "message": "There is already a dashboard at /{url_path}."
+    },
+    "dashboard_failed": {
+      "message": "The dashboard could not be created: {error}"
+    }
+  },
+  "issues": {
+    "dashboard_not_created": {
+      "title": "Dashboard was not created",
+      "description": "Arbeitszeit & Steuer could not create its dashboard ({error}). The cards work anyway.\n\nTo do it by hand: Settings → Dashboards → Add dashboard → \"New dashboard from scratch\", address `arbeitszeit-steuer`. Then run `arbeitszeit_steuer.create_dashboard` with `nur_konfiguration: true` in Developer tools → Actions and paste the response into the raw configuration editor of the dashboard."
     }
   }
 }

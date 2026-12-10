@@ -1,8 +1,10 @@
-"""Config flow (three short steps) and options flow (menu)."""
+"""Config flow (three short steps) and options flow (five pages with sections)."""
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Final
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -11,6 +13,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -130,34 +133,59 @@ def _person_schema() -> vol.Schema:
     )
 
 
-def _notification_schema(hass: HomeAssistant, with_dashboard: bool) -> vol.Schema:
-    schema: dict[Any, Any] = {
-        vol.Required(CONF_NOTIFY_SERVICE): _select(
-            _notify_services(hass), "notify_service", custom=True
-        ),
-        vol.Required(CONF_REMINDER_TIME): _TIME,
-        vol.Required(CONF_FORGOTTEN_HOURS): _number(1, 24, 0.5, "h"),
-        vol.Required(CONF_SUGGESTION_REMINDER_MINUTES): _number(0, 240, 5, "min"),
-        vol.Required(CONF_EVENING_TIME): _TIME,
-        vol.Required(CONF_EVENING_ENABLED): _BOOL,
-    }
-    if with_dashboard:
-        schema[vol.Required(CONF_DASHBOARD_PATH)] = _TEXT
-    return vol.Schema(schema)
+def _person_options_schema() -> vol.Schema:
+    # the office zone is set with its detection
+    return vol.Schema(
+        {
+            vol.Required(CONF_PERSON): _entity("person"),
+            vol.Required(CONF_DISTANCE_KM): _number(0, 500, 1, "km"),
+        }
+    )
 
 
-def _workday_schema() -> vol.Schema:
+def _notification_schema(hass: HomeAssistant) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_NOTIFY_SERVICE): _select(
+                _notify_services(hass), "notify_service", custom=True
+            ),
+            vol.Required(CONF_REMINDER_TIME): _TIME,
+            vol.Required(CONF_FORGOTTEN_HOURS): _number(1, 24, 0.5, "h"),
+            vol.Required(CONF_SUGGESTION_REMINDER_MINUTES): _number(0, 240, 5, "min"),
+            vol.Required(CONF_EVENING_TIME): _TIME,
+            vol.Required(CONF_EVENING_ENABLED): _BOOL,
+        }
+    )
+
+
+def _dashboard_schema() -> vol.Schema:
+    return vol.Schema({vol.Required(CONF_DASHBOARD_PATH): _TEXT})
+
+
+def _workdays_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_WORKDAYS): _select(list(WEEKDAYS), "weekday", multiple=True),
+            vol.Optional(CONF_WORKDAY_ENTITY): _entity("binary_sensor"),
+        }
+    )
+
+
+def _absence_schema() -> vol.Schema:
+    return vol.Schema(
+        {
             vol.Optional(CONF_HOLIDAY_CALENDAR): _entity("calendar"),
             vol.Optional(CONF_ABSENCE_CALENDARS): _entity("calendar", multiple=True),
             vol.Optional(CONF_KEYWORDS_VACATION): _TEXT,
             vol.Optional(CONF_KEYWORDS_SICK): _TEXT,
             vol.Optional(CONF_KEYWORDS_FREE): _TEXT,
-            vol.Optional(CONF_WORKDAY_ENTITY): _entity("binary_sensor"),
         }
     )
+
+
+def _workday_schema() -> vol.Schema:
+    """Working days and absences in one step (setup)."""
+    return vol.Schema({**_workdays_schema().schema, **_absence_schema().schema})
 
 
 def _worktime_schema() -> vol.Schema:
@@ -203,27 +231,34 @@ def _trip_schema() -> vol.Schema:
             vol.Required(CONF_TRIP_POSITION_SOURCE): _select(
                 [POSITION_SOURCE_PERSON, POSITION_SOURCE_CAR], "position_source"
             ),
-            vol.Optional(CONF_CAR_TRACKER): _entity("device_tracker"),
         }
     )
 
 
-def _actions_schema() -> vol.Schema:
-    schema: dict[Any, Any] = {}
-    for location in Location:
-        schema[vol.Optional(conf_actions_start(location))] = _entity(ACTION_DOMAINS, True)
-        schema[vol.Optional(conf_actions_end(location))] = _entity(ACTION_DOMAINS, True)
-    return vol.Schema(schema)
+def _location_actions_schema(location: Location) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Optional(conf_actions_start(location)): _entity(ACTION_DOMAINS, True),
+            vol.Optional(conf_actions_end(location)): _entity(ACTION_DOMAINS, True),
+        }
+    )
 
 
 def _car_schema() -> vol.Schema:
     return vol.Schema(
         {
+            vol.Optional(CONF_CAR_TRACKER): _entity("device_tracker"),
             vol.Optional(CONF_ODOMETER_SENSOR): _entity("sensor"),
             vol.Required(CONF_LIST_PRICE): _number(0, 500000, 1, "€"),
             vol.Required(CONF_EV_FACTOR): _select(EV_FACTORS, "ev_factor"),
         }
     )
+
+
+def _tax_select_schema() -> vol.Schema:
+    year = dt_util.now().year
+    years = [str(y) for y in (year - 1, year, year + 1)]
+    return vol.Schema({vol.Optional(CONF_TAX_YEAR): _select(years, "tax_year")})
 
 
 def _tax_year_schema() -> vol.Schema:
@@ -298,7 +333,7 @@ class ArbeitszeitConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Step 2: notifications."""
-        schema = _notification_schema(self.hass, with_dashboard=False)
+        schema = _notification_schema(self.hass)
         if user_input is not None:
             _apply(self._options, schema, user_input)
             return await self.async_step_workday()
@@ -338,12 +373,51 @@ class ArbeitszeitConfigFlow(ConfigFlow, domain=DOMAIN):
 # ---------------------------------------------------------------------------
 # Options flow
 # ---------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class _Section:
+    """A collapsible section of an options page."""
+
+    key: str
+    schema: Callable[[HomeAssistant], vol.Schema]
+    collapsed: bool = True
+    store: bool = True  # False: only steers the flow, not saved in the options
+
+
+# Five pages with sections; the options themselves stay flat
+PAGES: Final[dict[str, tuple[_Section, ...]]] = {
+    "general": (
+        _Section("person", lambda _: _person_options_schema(), collapsed=False),
+        _Section("notifications", _notification_schema),
+        _Section("dashboard", lambda _: _dashboard_schema()),
+    ),
+    "worktime": (
+        _Section("target", lambda _: _worktime_schema(), collapsed=False),
+        _Section("workdays", lambda _: _workdays_schema()),
+        _Section("absence", lambda _: _absence_schema()),
+    ),
+    "detection": (
+        _Section("laptop", lambda _: _laptop_schema(), collapsed=False),
+        _Section("office", lambda _: _office_schema()),
+        _Section("business_trip", lambda _: _trip_schema()),
+    ),
+    "car_tax": (
+        _Section("car", lambda _: _car_schema(), collapsed=False),
+        _Section("tax", lambda _: _tax_select_schema(), store=False),
+    ),
+    "actions": tuple(
+        _Section(location.value, lambda _, loc=location: _location_actions_schema(loc))
+        for location in Location
+    ),
+}
+
+
 class ArbeitszeitOptionsFlow(OptionsFlow):
-    """Menu with one page per topic."""
+    """Menu with five pages; each page has collapsible sections."""
 
     def __init__(self) -> None:
         """Initialise."""
         self._tax_year: int | None = None
+        self._pending: dict[str, Any] | None = None
 
     @property
     def _current(self) -> dict[str, Any]:
@@ -351,38 +425,38 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Menu."""
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=[
-                "general",
-                "workday",
-                "worktime",
-                "laptop",
-                "office",
-                "business_trip",
-                "actions",
-                "car",
-                "tax",
-            ],
+        return self.async_show_menu(step_id="init", menu_options=list(PAGES))
+
+    def _page_schema(self, step_id: str) -> vol.Schema:
+        return vol.Schema(
+            {
+                vol.Required(item.key): section(
+                    item.schema(self.hass), {"collapsed": item.collapsed}
+                )
+                for item in PAGES[step_id]
+            }
         )
 
-    async def _async_page(
+    def _page_options(self, step_id: str, user_input: dict[str, Any]) -> dict[str, Any]:
+        """Current options with the submitted sections applied (flattened)."""
+        options = self._current
+        for item in PAGES[step_id]:
+            if item.store:
+                _apply(options, item.schema(self.hass), user_input.get(item.key) or {})
+        return options
+
+    def _show_page(
         self,
         step_id: str,
-        schema: vol.Schema,
         user_input: dict[str, Any] | None,
         placeholders: dict[str, str] | None = None,
         errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
-        if user_input is not None and not errors:
-            options = self._current
-            _apply(options, schema, user_input)
-            return self.async_create_entry(data=options)
+        current = self._current
+        suggested = {item.key: (user_input or {}).get(item.key, current) for item in PAGES[step_id]}
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(
-                schema, user_input if user_input is not None else self._current
-            ),
+            data_schema=self.add_suggested_values_to_schema(self._page_schema(step_id), suggested),
             description_placeholders=placeholders,
             errors=errors,
         )
@@ -390,90 +464,71 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
     async def async_step_general(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """General settings and notifications."""
-        schema = vol.Schema(
-            {
-                **_person_schema().schema,
-                **_notification_schema(self.hass, with_dashboard=True).schema,
-            }
-        )
-        return await self._async_page("general", schema, user_input)
-
-    async def async_step_workday(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Working days and absences."""
-        errors = (
-            {CONF_WORKDAYS: "no_workdays"}
-            if user_input is not None and not user_input.get(CONF_WORKDAYS)
-            else None
-        )
-        return await self._async_page("workday", _workday_schema(), user_input, errors=errors)
+        """Person, notifications and dashboard."""
+        if user_input is not None:
+            return self.async_create_entry(data=self._page_options("general", user_input))
+        return self._show_page("general", user_input)
 
     async def async_step_worktime(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Daily target and break deduction."""
-        return await self._async_page(
+        """Daily target, breaks, working days and absences."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not (user_input.get("workdays") or {}).get(CONF_WORKDAYS):
+                errors["base"] = "no_workdays"
+            else:
+                return self.async_create_entry(data=self._page_options("worktime", user_input))
+        return self._show_page(
             "worktime",
-            _worktime_schema(),
             user_input,
             placeholders=_worktime_placeholders(self._current),
+            errors=errors,
         )
 
-    async def async_step_laptop(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Home office detection via the laptop."""
+    async def async_step_detection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Laptop, office zone and business trip."""
+        if user_input is not None:
+            return self.async_create_entry(data=self._page_options("detection", user_input))
         live = "–"
         if (entity_id := self._current.get(CONF_LAPTOP_ENTITY)) and (
             state := self.hass.states.get(entity_id)
         ):
             since = dt_util.as_local(state.last_changed).strftime("%d.%m. %H:%M")
             live = f"{entity_id}: „{state.state}“ seit {since}"
-        return await self._async_page(
-            "laptop", _laptop_schema(), user_input, placeholders={"live": live}
-        )
+        return self._show_page("detection", user_input, placeholders={"live": live})
 
-    async def async_step_office(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Office detection via the zone."""
-        return await self._async_page("office", _office_schema(), user_input)
-
-    async def async_step_business_trip(
+    async def async_step_car_tax(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Business trip detection."""
-        return await self._async_page("business_trip", _trip_schema(), user_input)
+        """Company car; optionally continue with the tax parameters of a year."""
+        if user_input is not None:
+            options = self._page_options("car_tax", user_input)
+            if year := (user_input.get("tax") or {}).get(CONF_TAX_YEAR):
+                self._pending = options
+                self._tax_year = int(year)
+                return await self.async_step_tax_year()
+            return self.async_create_entry(data=options)
+        return self._show_page("car_tax", user_input)
 
     async def async_step_actions(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Actions per location."""
-        return await self._async_page("actions", _actions_schema(), user_input)
-
-    async def async_step_car(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Company car."""
-        return await self._async_page("car", _car_schema(), user_input)
-
-    async def async_step_tax(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Select the tax year."""
-        year = dt_util.now().year
-        years = [str(y) for y in (year - 1, year, year + 1)]
         if user_input is not None:
-            self._tax_year = int(user_input[CONF_TAX_YEAR])
-            return await self.async_step_tax_year()
-        return self.async_show_form(
-            step_id="tax",
-            data_schema=vol.Schema(
-                {vol.Required(CONF_TAX_YEAR, default=str(year)): _select(years, "tax_year")}
-            ),
-        )
+            return self.async_create_entry(data=self._page_options("actions", user_input))
+        return self._show_page("actions", user_input)
 
     async def async_step_tax_year(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Tax parameters of the selected year."""
         year = self._tax_year or dt_util.now().year
+        base = self._pending if self._pending is not None else self._current
         overrides: dict[str, dict[str, Any]] = {
-            k: dict(v) for k, v in (self._current.get(CONF_TAX_OVERRIDES) or {}).items()
+            k: dict(v) for k, v in (base.get(CONF_TAX_OVERRIDES) or {}).items()
         }
         if user_input is not None:
             defaults = default_parameters(year)
@@ -486,7 +541,7 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
                 overrides[str(year)] = changed
             else:
                 overrides.pop(str(year), None)
-            options = self._current
+            options = dict(base)
             options[CONF_TAX_OVERRIDES] = overrides
             return self.async_create_entry(data=options)
         params = get_tax_parameters(year, overrides)

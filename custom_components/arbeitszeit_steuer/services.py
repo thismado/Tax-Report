@@ -13,7 +13,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -22,6 +22,12 @@ from .assistant import ANSWERS
 from .const import DOMAIN, DayType, Location, Source
 from .coordinator import UNCHANGED, ArbeitszeitCoordinator
 from .csv_import import async_import
+from .dashboard import (
+    DASHBOARD_URL_PATH,
+    async_create_dashboard,
+    build_dashboard_config,
+    dashboard_exists,
+)
 from .export import async_export
 from .logic.time_input import parse_time_input
 
@@ -33,6 +39,7 @@ SERVICE_ADD_BREAK = "add_pause"
 SERVICE_RESPOND = "respond_suggestion"
 SERVICE_EXPORT = "export"
 SERVICE_IMPORT = "import_csv"
+SERVICE_CREATE_DASHBOARD = "create_dashboard"
 
 ATTR_LOCATION = "ort"
 ATTR_TIME = "zeitpunkt"
@@ -43,13 +50,18 @@ ATTR_START = "start"
 ATTR_END = "ende"
 ATTR_REASON = "begruendung"
 ATTR_SESSION_ID = "sitzung_id"
+ATTR_BREAK_ID = "pause_id"
 ATTR_DELETE = "loeschen"
 ATTR_DURATION = "dauer"
 ATTR_SUGGESTION_ID = "vorschlag_id"
 ATTR_ANSWER = "antwort"
+ATTR_INPUT = "eingabe"
 ATTR_FROM = "von"
 ATTR_TO = "bis"
 ATTR_FILE = "datei"
+ATTR_URL_PATH = "url_path"
+ATTR_TITLE = "titel"
+ATTR_CONFIG_ONLY = "nur_konfiguration"
 
 DAY_TYPE_AUTO = "automatisch"
 DAY_TYPE_AUTO_ALIASES = {DAY_TYPE_AUTO, "automatic"}
@@ -120,6 +132,8 @@ ADD_BREAK_SCHEMA = vol.Schema(
         vol.Optional(ATTR_END): _time,
         vol.Optional(ATTR_DURATION): vol.All(vol.Coerce(int), vol.Range(min=1, max=600)),
         vol.Optional(ATTR_REASON): cv.string,
+        vol.Optional(ATTR_BREAK_ID): cv.string,
+        vol.Optional(ATTR_DELETE, default=False): cv.boolean,
     }
 )
 
@@ -178,9 +192,16 @@ async def _correct_session(call: ServiceCall) -> ServiceResponse:
     return {"eintraege": [e.id for e in entries]}
 
 
-async def _add_break(call: ServiceCall) -> None:
+async def _add_break(call: ServiceCall) -> ServiceResponse:
     coordinator = get_coordinator(call.hass)
-    await coordinator.async_add_break(
+    if call.data[ATTR_DELETE]:
+        if not (break_id := call.data.get(ATTR_BREAK_ID)):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="break_id_required"
+            )
+        await coordinator.async_delete_break(break_id, Source.SERVICE, call.data.get(ATTR_REASON))
+        return {ATTR_BREAK_ID: break_id}
+    entry = await coordinator.async_add_break(
         _today(call),
         call.data.get(ATTR_START),
         call.data.get(ATTR_END),
@@ -188,6 +209,7 @@ async def _add_break(call: ServiceCall) -> None:
         Source.SERVICE,
         call.data.get(ATTR_REASON),
     )
+    return {ATTR_BREAK_ID: entry.id}
 
 
 RESPOND_SCHEMA = vol.Schema(
@@ -195,6 +217,7 @@ RESPOND_SCHEMA = vol.Schema(
         vol.Optional(ATTR_SUGGESTION_ID): cv.string,
         vol.Required(ATTR_ANSWER): vol.In(ANSWERS),
         vol.Optional(ATTR_TIME): _local_datetime,
+        vol.Optional(ATTR_INPUT): cv.string,
     }
 )
 
@@ -202,7 +225,10 @@ RESPOND_SCHEMA = vol.Schema(
 async def _respond(call: ServiceCall) -> ServiceResponse:
     coordinator = get_coordinator(call.hass)
     suggestion = await coordinator.assistant.async_respond(
-        call.data.get(ATTR_SUGGESTION_ID), call.data[ATTR_ANSWER], call.data.get(ATTR_TIME)
+        call.data.get(ATTR_SUGGESTION_ID),
+        call.data[ATTR_ANSWER],
+        call.data.get(ATTR_TIME),
+        call.data.get(ATTR_INPUT),
     )
     current = coordinator.assistant.get(suggestion.id) or suggestion
     return {ATTR_SUGGESTION_ID: current.id, "status": current.status.value}
@@ -225,6 +251,40 @@ async def _import(call: ServiceCall) -> ServiceResponse:
     return await async_import(coordinator, call.data[ATTR_FILE].strip())
 
 
+CREATE_DASHBOARD_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_URL_PATH, default=DASHBOARD_URL_PATH): vol.All(
+            cv.string, vol.Match(r"^[a-z0-9]+(-[a-z0-9]+)+$")
+        ),
+        vol.Optional(ATTR_TITLE): cv.string,
+        vol.Optional(ATTR_CONFIG_ONLY, default=False): cv.boolean,
+    }
+)
+
+
+async def _create_dashboard(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    get_coordinator(hass)
+    url_path = call.data[ATTR_URL_PATH]
+    if call.data[ATTR_CONFIG_ONLY]:
+        return {"konfiguration": build_dashboard_config(hass.config.language)}
+    if dashboard_exists(hass, url_path):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="dashboard_exists",
+            translation_placeholders={"url_path": url_path},
+        )
+    try:
+        config = await async_create_dashboard(hass, url_path, call.data.get(ATTR_TITLE))
+    except HomeAssistantError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="dashboard_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
+    return {ATTR_URL_PATH: url_path, "link": f"/{url_path}/0", "konfiguration": config}
+
+
 _SERVICES: dict[
     str, tuple[Callable[[ServiceCall], Awaitable[Any]], vol.Schema, SupportsResponse]
 ] = {
@@ -236,10 +296,15 @@ _SERVICES: dict[
         CORRECT_SESSION_SCHEMA,
         SupportsResponse.OPTIONAL,
     ),
-    SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.NONE),
+    SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_RESPOND: (_respond, RESPOND_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_EXPORT: (_export, EXPORT_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_IMPORT: (_import, IMPORT_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_CREATE_DASHBOARD: (
+        _create_dashboard,
+        CREATE_DASHBOARD_SCHEMA,
+        SupportsResponse.OPTIONAL,
+    ),
 }
 
 
