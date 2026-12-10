@@ -34,6 +34,7 @@ from .models import (
     DayClosingEntry,
     DayFlagEntry,
     DayTypeEntry,
+    DiscardedSessionEntry,
     JournalEntry,
     OdometerEntry,
     OpenSession,
@@ -384,6 +385,37 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         await self._async_run_actions(current.location, start=False)
         return entries
 
+    async def async_discard_open(
+        self, reason: str | None = None, source: Source = Source.CORRECTION
+    ) -> DiscardedSessionEntry:
+        """Discard the running session (wrong stamp); it counts as no working time.
+
+        The end actions of the location run as on clock-out; the journal keeps a
+        record of the discarded session.
+        """
+        async with self._lock:
+            current = self.open_session
+            if current is None:
+                raise _error("no_open_session")
+            end = max(self._now(), current.start)
+            entry = DiscardedSessionEntry(
+                day=dt_util.as_local(current.start).date(),
+                start=current.start,
+                end=end,
+                location=current.location,
+                session_id=current.id,
+                session_source=current.source,
+                source=source,
+                note=reason,
+            )
+            self.storage.state["open_session"] = None
+            await self.storage.async_save_state()
+            await self.async_append([entry])
+        await self._async_run_actions(current.location, start=False)
+        self._notify_session("discard", current.location, end, source)
+        self.publish()
+        return entry
+
     async def async_adjust_open_start(
         self, start: datetime, source: Source = Source.CORRECTION
     ) -> None:
@@ -477,7 +509,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         current = self.open_session
         if session_id and current is not None and session_id == current.id:
             if delete:
-                raise _error("cannot_delete_open_session")
+                await self.async_discard_open(reason, source)
+                return []
             if start is None:
                 raise _error("nothing_to_change")
             base_day = day or dt_util.as_local(current.start).date()
@@ -615,6 +648,19 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             await self.async_append([entry])
         self.publish()
         return entry
+
+    async def async_delete_break(
+        self, break_id: str, source: Source = Source.CORRECTION, note: str | None = None
+    ) -> VoidEntry:
+        """Remove a manual break; the original stays in the journal."""
+        async with self._lock:
+            entry = self.ledger.get(break_id)
+            if not isinstance(entry, BreakEntry) or not self.ledger.is_effective(break_id):
+                raise _error("unknown_break", break_id=break_id)
+            void = VoidEntry(day=entry.day, target=entry.id, source=source, note=note)
+            await self.async_append([void])
+        self.publish()
+        return void
 
     # ------------------------------------------------------------------
     # Import and odometer

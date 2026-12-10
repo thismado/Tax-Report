@@ -112,6 +112,13 @@ add_pause:
     begruendung:
       selector:
         text:
+    pause_id:
+      selector:
+        text:
+    loeschen:
+      default: false
+      selector:
+        boolean:
 
 respond_suggestion:
   fields:

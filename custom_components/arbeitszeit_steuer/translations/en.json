@@ -508,17 +508,17 @@
         },
         "sitzung_id": {
           "name": "Session ID",
-          "description": "ID from the attributes of \"Working time Today\"."
+          "description": "ID from the correction card or the attributes of \"Working time Today\"."
         },
         "loeschen": {
           "name": "Delete",
-          "description": "Mark the session as deleted."
+          "description": "Mark the session as deleted; the running session is discarded (no working time)."
         }
       }
     },
     "add_pause": {
       "name": "Add break",
-      "description": "Add a break as a time range or duration; it is topped up to the full break.",
+      "description": "Add a break as a time range or duration (topped up to the full break) or delete one by its ID.",
       "fields": {
         "datum": {
           "name": "Date",
@@ -539,6 +539,14 @@
         "begruendung": {
           "name": "Reason",
           "description": "Stored in the journal."
+        },
+        "pause_id": {
+          "name": "Break ID",
+          "description": "Only for deleting: ID from the correction card."
+        },
+        "loeschen": {
+          "name": "Delete",
+          "description": "Remove an added break."
         }
       }
     },
@@ -607,11 +615,14 @@
     "nothing_to_change": {
       "message": "Nothing to change was given."
     },
-    "cannot_delete_open_session": {
-      "message": "The running session cannot be deleted; clock out first."
-    },
     "unknown_session": {
       "message": "Session {session_id} was not found."
+    },
+    "unknown_break": {
+      "message": "Break {break_id} was not found."
+    },
+    "break_id_required": {
+      "message": "Deleting needs the break ID."
     },
     "session_id_required": {
       "message": "Deleting needs the session ID."

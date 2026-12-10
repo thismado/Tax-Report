@@ -16,6 +16,7 @@ from .const import DOMAIN
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .detectors import Detectors
 from .services import async_setup_services
+from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -28,8 +29,9 @@ PLATFORMS: list[Platform] = [
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the services."""
+    """Register the services and the WebSocket commands of the cards."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
     return True
 
 

@@ -508,17 +508,17 @@
         },
         "sitzung_id": {
           "name": "Sitzungs-ID",
-          "description": "ID aus den Attributen von „Arbeitszeit Heute“."
+          "description": "ID aus der Korrektur-Karte oder den Attributen von „Arbeitszeit Heute“."
         },
         "loeschen": {
           "name": "Löschen",
-          "description": "Sitzung als gelöscht markieren."
+          "description": "Sitzung als gelöscht markieren; die laufende Sitzung wird verworfen (zählt nicht als Arbeitszeit)."
         }
       }
     },
     "add_pause": {
       "name": "Pause nachtragen",
-      "description": "Pause als Zeitraum oder Dauer nachtragen; sie wird auf die volle Pause aufgerundet.",
+      "description": "Pause als Zeitraum oder Dauer nachtragen (wird auf die volle Pause aufgerundet) oder mit Pausen-ID löschen.",
       "fields": {
         "datum": {
           "name": "Datum",
@@ -539,6 +539,14 @@
         "begruendung": {
           "name": "Begründung",
           "description": "Wird im Protokoll gespeichert."
+        },
+        "pause_id": {
+          "name": "Pausen-ID",
+          "description": "Nur zum Löschen: ID aus der Korrektur-Karte."
+        },
+        "loeschen": {
+          "name": "Löschen",
+          "description": "Nachgetragene Pause entfernen."
         }
       }
     },
@@ -607,11 +615,14 @@
     "nothing_to_change": {
       "message": "Es wurde nichts zum Ändern angegeben."
     },
-    "cannot_delete_open_session": {
-      "message": "Die laufende Sitzung kann nicht gelöscht werden; stempel sie zuerst aus."
-    },
     "unknown_session": {
       "message": "Sitzung {session_id} wurde nicht gefunden."
+    },
+    "unknown_break": {
+      "message": "Pause {break_id} wurde nicht gefunden."
+    },
+    "break_id_required": {
+      "message": "Zum Löschen wird die Pausen-ID benötigt."
     },
     "session_id_required": {
       "message": "Zum Löschen wird die Sitzungs-ID benötigt."

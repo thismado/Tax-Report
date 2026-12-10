@@ -43,6 +43,7 @@ ATTR_START = "start"
 ATTR_END = "ende"
 ATTR_REASON = "begruendung"
 ATTR_SESSION_ID = "sitzung_id"
+ATTR_BREAK_ID = "pause_id"
 ATTR_DELETE = "loeschen"
 ATTR_DURATION = "dauer"
 ATTR_SUGGESTION_ID = "vorschlag_id"
@@ -120,6 +121,8 @@ ADD_BREAK_SCHEMA = vol.Schema(
         vol.Optional(ATTR_END): _time,
         vol.Optional(ATTR_DURATION): vol.All(vol.Coerce(int), vol.Range(min=1, max=600)),
         vol.Optional(ATTR_REASON): cv.string,
+        vol.Optional(ATTR_BREAK_ID): cv.string,
+        vol.Optional(ATTR_DELETE, default=False): cv.boolean,
     }
 )
 
@@ -178,9 +181,16 @@ async def _correct_session(call: ServiceCall) -> ServiceResponse:
     return {"eintraege": [e.id for e in entries]}
 
 
-async def _add_break(call: ServiceCall) -> None:
+async def _add_break(call: ServiceCall) -> ServiceResponse:
     coordinator = get_coordinator(call.hass)
-    await coordinator.async_add_break(
+    if call.data[ATTR_DELETE]:
+        if not (break_id := call.data.get(ATTR_BREAK_ID)):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="break_id_required"
+            )
+        await coordinator.async_delete_break(break_id, Source.SERVICE, call.data.get(ATTR_REASON))
+        return {ATTR_BREAK_ID: break_id}
+    entry = await coordinator.async_add_break(
         _today(call),
         call.data.get(ATTR_START),
         call.data.get(ATTR_END),
@@ -188,6 +198,7 @@ async def _add_break(call: ServiceCall) -> None:
         Source.SERVICE,
         call.data.get(ATTR_REASON),
     )
+    return {ATTR_BREAK_ID: entry.id}
 
 
 RESPOND_SCHEMA = vol.Schema(
@@ -236,7 +247,7 @@ _SERVICES: dict[
         CORRECT_SESSION_SCHEMA,
         SupportsResponse.OPTIONAL,
     ),
-    SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.NONE),
+    SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_RESPOND: (_respond, RESPOND_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_EXPORT: (_export, EXPORT_SCHEMA, SupportsResponse.OPTIONAL),
     SERVICE_IMPORT: (_import, IMPORT_SCHEMA, SupportsResponse.OPTIONAL),

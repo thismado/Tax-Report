@@ -135,6 +135,26 @@ class VoidEntry(JournalEntry):
 
 
 @dataclass(kw_only=True)
+class DiscardedSessionEntry(JournalEntry):
+    """A running session that was discarded (e.g. a wrong stamp); no working time."""
+
+    KIND: ClassVar[str] = "discarded_session"
+
+    start: datetime
+    end: datetime
+    location: Location
+    session_id: str
+    session_source: Source | None = None
+
+    _DATETIME_FIELDS = frozenset({"created", "start", "end"})
+    _ENUM_FIELDS: ClassVar[dict[str, type[StrEnum]]] = {
+        "source": Source,
+        "session_source": Source,
+        "location": Location,
+    }
+
+
+@dataclass(kw_only=True)
 class BreakEntry(JournalEntry):
     """A manually entered break; either a time range or a duration."""
 
@@ -256,6 +276,7 @@ ENTRY_TYPES: dict[str, type[JournalEntry]] = {
     for cls in (
         SessionEntry,
         VoidEntry,
+        DiscardedSessionEntry,
         BreakEntry,
         DayTypeEntry,
         DayFlagEntry,

@@ -562,3 +562,28 @@ async def test_respond_service_errors(
         await hass.services.async_call(
             DOMAIN, "respond_suggestion", {"antwort": "confirm"}, blocking=True
         )
+
+
+async def test_discard_makes_stop_suggestion_obsolete(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    world: None,
+    phone: Phone,
+) -> None:
+    """Discarding the running session ends its open stop suggestion."""
+    entry = await setup_integration(at="2026-03-02T07:58:00+01:00", **OPTIONS)
+    coordinator = entry.runtime_data
+    session = await coordinator.async_start(Location.OFFICE, source=Source.APPLE_HOME)
+    freezer.move_to(_at(9, 0))
+    hass.states.async_set(PERSON, "Büro")
+    await hass.async_block_till_done()
+    hass.states.async_set(PERSON, "not_home")
+    await hass.async_block_till_done()
+    stop = next(s for s in coordinator.open_suggestions() if s.kind == SuggestionKind.STOP)
+    await hass.services.async_call(
+        DOMAIN, "correct_session", {"sitzung_id": session.id, "loeschen": True}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert coordinator.open_session is None
+    assert coordinator.assistant.get(stop.id).status == SuggestionStatus.OBSOLETE
