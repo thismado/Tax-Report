@@ -453,3 +453,7 @@ pytest
 Die Tests nutzen `pytest-homeassistant-custom-component`. Sie decken Logik,
 Speicher, Services, Config Flow, Entitäten, Erkennung, Benachrichtigungen,
 Export, Import und die Beispiele ab.
+
+## Lizenz
+
+[Apache License 2.0](LICENSE)
