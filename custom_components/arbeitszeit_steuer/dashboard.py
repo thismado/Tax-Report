@@ -141,7 +141,7 @@ def build_dashboard_config(language: str | None) -> dict[str, Any]:
     balance = {
         "title": t["balance"],
         "path": "saldo",
-        "icon": "mdi:scale-unbalanced",
+        "icon": "mdi:chart-timeline-variant",
         "type": "sections",
         "max_columns": 2,
         "sections": [
