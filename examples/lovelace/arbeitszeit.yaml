@@ -1,448 +1,192 @@
-# Dashboard "Arbeitszeit" – only standard cards, no custom cards required.
+# Dashboard "Arbeitszeit" – the configuration the integration creates.
 #
-# Setup: Settings → Dashboards → Add dashboard → "New dashboard from scratch",
-# title "Arbeitszeit", URL "dashboard-arbeitszeit". Open it, ⋮ → Edit dashboard
-# → ⋮ → Raw configuration editor, paste this file.
+# The integration creates this dashboard once on the first setup (Settings →
+# Dashboards → "Arbeitszeit", URL /arbeitszeit-steuer). Afterwards it is
+# yours: edit, rename or delete it. Deleted by mistake? Run the action
+# arbeitszeit_steuer.create_dashboard.
 #
-# The notifications link to /dashboard-arbeitszeit/0 (first view). Change the
-# link in the integration options if you use another URL.
+# There are no entity ids in here: the cards of the integration refer to
+# entities by key (@work_today, @tax_current.office_days …) and find them
+# through their unique id. Renamed entities, other names, areas or system
+# languages keep working. The cards are loaded automatically (no resource).
 #
-# Entity ids are those of a German Home Assistant installation. If your
-# system language is English the ids differ (e.g. sensor.working_time_today):
-# use search & replace or pick the entities in the visual editor.
-#
-# The buttons in "Korrigieren" use the example scripts from
-# examples/scripts/arbeitszeit.yaml (forms for date and time).
+# To use it in an own dashboard: ⋮ → Edit dashboard → ⋮ → Raw configuration
+# editor, paste this file (or the response of create_dashboard with
+# nur_konfiguration: true).
 
 title: Arbeitszeit
 views:
-  # -------------------------------------------------------------------------
-  # View 0: today (target of the notification links)
-  # -------------------------------------------------------------------------
-  - title: Heute
-    icon: mdi:briefcase-clock-outline
-    type: sections
-    max_columns: 3
-    sections:
-      - type: grid
-        cards:
-          - type: heading
-            heading: Heute
-            badges:
-              - type: entity
-                entity: binary_sensor.arbeitszeit_heute_arbeitstag
-                show_state: true
-                show_icon: true
-          - type: tile
-            entity: switch.arbeitszeit_arbeit_aktiv
-            name: Arbeit
-            grid_options:
-              columns: 12
-            features:
-              - type: toggle
-            features_position: inline
-          - type: tile
-            entity: select.arbeitszeit_arbeitsort
-            name: Ort
-            grid_options:
-              columns: 12
-            features:
-              - type: select-options
-          - type: tile
-            entity: sensor.arbeitszeit_heute
-            name: Netto heute
-          - type: tile
-            entity: sensor.arbeitszeit_soll_erreicht_um
-            name: Soll erreicht um
-          - type: tile
-            entity: sensor.arbeitszeit_aktuelle_sitzung
-            name: Läuft seit
-          - type: tile
-            entity: sensor.arbeitszeit_saldo_woche
-            name: Saldo Woche
-          - type: markdown
-            content: >-
-              {% set a = states.sensor.arbeitszeit_heute.attributes %}
-              {% set t = states.sensor.arbeitszeit_soll_erreicht_um.attributes %}
-              **Sitzungen:** {{ a.sitzungen_text or '–' }}
-
-              **Brutto** {{ (a.brutto_min / 60) | round(2) }} h ·
-              **Pause** {{ a.pausenabzug_min }} min
-              (erfasst {{ a.pausen_erfasst_min }} min) ·
-              **Soll** {{ ((t.soll_min or 0) / 60) | round(2) }} h
-
-              **Dienstwagen am Büro:**
-              Ankunft {{ a.dienstwagen_ankunft or '–' }} ·
-              Abfahrt {{ a.dienstwagen_abfahrt or '–' }}
-              {%- if a.dienstwagen_genutzt is not none %}
-              · genutzt: {{ 'ja' if a.dienstwagen_genutzt else 'nein' }}{% endif %}
-              {%- if a.ueberschriebener_tagestyp %}
-
-              ⚠️ Eingetragen war **{{ a.ueberschriebener_tagestyp }}**,
-              durch die Sitzungen zählt der Tag als **{{ a.tagestyp }}**.
-              {%- endif %}
-
-      # Open suggestions with the same answers as the notification buttons
-      - type: grid
-        cards:
-          - type: heading
-            heading: Vorschläge
-            badges:
-              - type: entity
-                entity: sensor.arbeitszeit_offene_vorschlage
-                show_state: true
-          - type: markdown
-            content: >-
-              {% set items = state_attr('sensor.arbeitszeit_offene_vorschlage', 'vorschlaege') or [] %}
-              {% if items %}
-              {% for s in items | reverse %}
-              {{ '**' ~ s.text ~ '**' if loop.first else s.text }}
-              {% endfor %}
-              Die Buttons beantworten den obersten (neuesten) Vorschlag.
-              {% else %}
-              Keine offenen Vorschläge.
-              {% endif %}
-          - type: button
-            name: Bestätigen
-            icon: mdi:check
-            grid_options:
-              columns: 3
-              rows: 2
-            visibility: &has_suggestion
-              - condition: numeric_state
-                entity: sensor.arbeitszeit_offene_vorschlage
-                above: 0
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.respond_suggestion
-              data:
-                antwort: confirm
-          - type: button
-            name: −15 min
-            icon: mdi:minus
-            grid_options:
-              columns: 3
-              rows: 2
-            visibility: *has_suggestion
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.respond_suggestion
-              data:
-                antwort: minus_15
-          - type: button
-            name: +15 min
-            icon: mdi:plus
-            grid_options:
-              columns: 3
-              rows: 2
-            visibility: *has_suggestion
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.respond_suggestion
-              data:
-                antwort: plus_15
-          - type: button
-            name: Ignorieren
-            icon: mdi:close
-            grid_options:
-              columns: 3
-              rows: 2
-            visibility: *has_suggestion
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.respond_suggestion
-              data:
-                antwort: ignore
-          - type: button
-            name: Pause
-            icon: mdi:coffee-outline
-            grid_options:
-              columns: 6
-              rows: 1
-            visibility: *has_suggestion
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.respond_suggestion
-              data:
-                antwort: pause
-              confirmation:
-                text: Nur bei „Pause oder Feierabend?“ – Sitzung als Pause beenden?
-          - type: button
-            name: Feierabend
-            icon: mdi:home-export-outline
-            grid_options:
-              columns: 6
-              rows: 1
-            visibility: *has_suggestion
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.respond_suggestion
-              data:
-                antwort: finished
-              confirmation:
-                text: Feierabend – heute keine weiteren Start-Vorschläge dieses Melders?
-
-      # Stamp, day type and corrections
-      - type: grid
-        cards:
-          - type: heading
-            heading: Stempeln & Korrigieren
-          - type: button
-            name: Homeoffice
-            icon: mdi:home-account
-            grid_options:
-              columns: 4
-              rows: 2
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.start
-              data:
-                ort: homeoffice
-          - type: button
-            name: Büro
-            icon: mdi:office-building
-            grid_options:
-              columns: 4
-              rows: 2
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.start
-              data:
-                ort: office
-          - type: button
-            name: Dienstreise
-            icon: mdi:train-car
-            grid_options:
-              columns: 4
-              rows: 2
-            tap_action:
-              action: perform-action
-              perform_action: arbeitszeit_steuer.start
-              data:
-                ort: business_trip
-          - type: tile
-            entity: select.arbeitszeit_tagestyp_heute
-            name: Tagestyp heute
-            grid_options:
-              columns: 12
-            features:
-              - type: select-options
-          # Scripts from examples/scripts/arbeitszeit.yaml: tapping opens a form
-          - type: tile
-            entity: script.arbeitszeit_nachtragen
-            name: Sitzung nachtragen
-            icon: mdi:clock-edit-outline
-            tap_action:
-              action: more-info
-          - type: tile
-            entity: script.arbeitszeit_pause_nachtragen
-            name: Pause nachtragen
-            icon: mdi:coffee-outline
-            tap_action:
-              action: more-info
-          - type: tile
-            entity: script.arbeitszeit_tagestyp_setzen
-            name: Tagestyp setzen
-            icon: mdi:calendar-edit
-            tap_action:
-              action: more-info
-          - type: tile
-            entity: script.arbeitszeit_exportieren
-            name: Exportieren
-            icon: mdi:file-export-outline
-            tap_action:
-              action: more-info
-          - type: tile
-            entity: binary_sensor.arbeitszeit_ausstempeln_vergessen
-            name: Ausstempeln vergessen
-            visibility:
-              - condition: state
-                entity: binary_sensor.arbeitszeit_ausstempeln_vergessen
-                state: "on"
-
-  # -------------------------------------------------------------------------
-  # View 1: week, month, year and Gleitzeit balance
-  # -------------------------------------------------------------------------
-  - title: Saldo
-    path: saldo
-    icon: mdi:scale-balance
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: heading
-            heading: Arbeitszeit
-          - type: tile
-            entity: sensor.arbeitszeit_woche
-            name: Woche
-          - type: tile
-            entity: sensor.arbeitszeit_saldo_woche
-            name: Saldo Woche
-          - type: tile
-            entity: sensor.arbeitszeit_monat
-            name: Monat
-          - type: tile
-            entity: sensor.arbeitszeit_saldo_monat
-            name: Saldo Monat
-          - type: tile
-            entity: sensor.arbeitszeit_jahr
-            name: Jahr
-          - type: tile
-            entity: sensor.arbeitszeit_saldo_jahr
-            name: Saldo Jahr
-          - type: markdown
-            content: >-
-              Der Saldo zählt abgeschlossene Tage bis gestern
-              ({{ state_attr('sensor.arbeitszeit_saldo_woche', 'bis_einschliesslich') }}).
-              Ein als „Frei“ markierter Arbeitstag verringert ihn um das Tagessoll,
-              Urlaub und Krankheit sind neutral.
-      - type: grid
-        cards:
-          - type: heading
-            heading: Verlauf
-          - type: statistics-graph
-            title: Netto je Tag (h)
-            entities:
-              - entity: sensor.arbeitszeit_heute
-                name: Netto
-            chart_type: bar
-            period: day
-            stat_types:
-              - change
-            days_to_show: 31
-            grid_options:
-              columns: full
-          - type: statistics-graph
-            title: Netto je Woche (h)
-            entities:
-              - entity: sensor.arbeitszeit_heute
-                name: Netto
-            chart_type: bar
-            period: week
-            stat_types:
-              - change
-            days_to_show: 120
-            grid_options:
-              columns: full
-
-  # -------------------------------------------------------------------------
-  # View 2: tax (current and previous year)
-  # -------------------------------------------------------------------------
-  - title: Steuer
-    path: steuer
-    icon: mdi:calculator-variant-outline
-    type: sections
-    max_columns: 3
-    sections:
-      - type: grid
-        cards:
-          - type: heading
-            heading: Steuer laufendes Jahr
-          # 0.002 % rule: at most 180 trips (green < 150, yellow 150–179, red ≥ 180)
-          - type: gauge
-            entity: sensor.steuer_laufendes_jahr_burotage_mit_dienstwagen
-            name: Fahrten mit Dienstwagen
-            min: 0
-            max: 200
-            needle: true
-            severity:
-              green: 0
-              yellow: 150
-              red: 180
-            grid_options:
-              columns: full
-          - type: tile
-            entity: sensor.steuer_laufendes_jahr_verbleibende_fahrten_bis_180
-            name: Verbleibende Fahrten
-          - type: tile
-            entity: sensor.steuer_laufendes_jahr_differenz_zugunsten_einzelbewertung
-            name: Vorteil Einzelbewertung
-          - type: entities
-            title: Tage
-            entities:
-              - entity: sensor.steuer_laufendes_jahr_homeoffice_tage
-                name: Homeoffice
-              - entity: sensor.steuer_laufendes_jahr_burotage
-                name: Büro
-              - entity: sensor.steuer_laufendes_jahr_dienstreisetage
-                name: Dienstreise
-              - entity: sensor.steuer_laufendes_jahr_urlaubstage
-                name: Urlaub
-              - entity: sensor.steuer_laufendes_jahr_krankheitstage
-                name: Krank
-          - type: entities
-            title: Beträge
-            entities:
-              - entity: sensor.steuer_laufendes_jahr_homeoffice_pauschale
-                name: Homeoffice-Pauschale
-              - entity: sensor.steuer_laufendes_jahr_entfernungspauschale
-                name: Entfernungspauschale
-              - entity: sensor.steuer_laufendes_jahr_geldwerter_vorteil_003
-                name: 0,03 % (bis heute)
-              - type: attribute
-                entity: sensor.steuer_laufendes_jahr_geldwerter_vorteil_003
-                attribute: hochrechnung_jahr
-                name: 0,03 % (ganzes Jahr)
-                suffix: €
-              - entity: sensor.steuer_laufendes_jahr_geldwerter_vorteil_0002
-                name: 0,002 % je Fahrt
-              - entity: sensor.steuer_laufendes_jahr_differenz_zugunsten_einzelbewertung
-                name: Differenz
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Steuer Vorjahr
-          - type: gauge
-            entity: sensor.steuer_vorjahr_burotage_mit_dienstwagen
-            name: Fahrten mit Dienstwagen
-            min: 0
-            max: 200
-            needle: true
-            severity:
-              green: 0
-              yellow: 150
-              red: 180
-            grid_options:
-              columns: full
-          - type: entities
-            title: Tage
-            entities:
-              - entity: sensor.steuer_vorjahr_homeoffice_tage
-                name: Homeoffice
-              - entity: sensor.steuer_vorjahr_burotage
-                name: Büro
-              - entity: sensor.steuer_vorjahr_dienstreisetage
-                name: Dienstreise
-              - entity: sensor.steuer_vorjahr_urlaubstage
-                name: Urlaub
-              - entity: sensor.steuer_vorjahr_krankheitstage
-                name: Krank
-          - type: entities
-            title: Beträge
-            entities:
-              - entity: sensor.steuer_vorjahr_homeoffice_pauschale
-                name: Homeoffice-Pauschale
-              - entity: sensor.steuer_vorjahr_entfernungspauschale
-                name: Entfernungspauschale
-              - entity: sensor.steuer_vorjahr_geldwerter_vorteil_003
-                name: 0,03 %
-              - entity: sensor.steuer_vorjahr_geldwerter_vorteil_0002
-                name: 0,002 % je Fahrt
-              - entity: sensor.steuer_vorjahr_differenz_zugunsten_einzelbewertung
-                name: Differenz
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Hinweise
-          - type: markdown
-            content: >-
-              Hilfe für die Steuererklärung, **keine Steuerberatung**.
-              Die Integration ist **kein Fahrtenbuch**.
-
-              Ob die Einzelbewertung (0,002 % je Fahrt, höchstens 180 Fahrten)
-              günstiger ist, hängt vom ganzen Jahr ab. Die Zahlen sind ein
-              Zwischenstand. Rad- oder Bahnfahrten an Bürotagen per
-              „Tagestyp setzen → Dienstwagen genutzt: nein“ markieren.
+- title: Heute
+  icon: mdi:briefcase-clock-outline
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: custom:arbeitszeit-steuer-status-card
+      grid_options:
+        columns: full
+    - type: custom:arbeitszeit-steuer-suggestions-card
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: custom:arbeitszeit-steuer-correction-card
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Schalter
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@work_location'
+        features:
+        - type: select-options
+      grid_options:
+        columns: 6
+        rows: 2
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@day_type_today'
+        features:
+        - type: select-options
+      grid_options:
+        columns: 6
+        rows: 2
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@workday_today'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@forgotten'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@apple_home_homeoffice'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@apple_home_office'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@apple_home_business_trip'
+      grid_options:
+        columns: 6
+        rows: 1
+- title: Saldo
+  path: saldo
+  icon: mdi:scale-unbalanced
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Arbeitszeit
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@work_week'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@saldo_week'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@work_month'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@saldo_month'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@work_year'
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: tile
+        entity: '@saldo_year'
+      grid_options:
+        columns: 6
+        rows: 1
+  - type: grid
+    cards:
+    - type: heading
+      heading: Verlauf
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: statistics-graph
+        entities: &id001
+        - entity: '@work_today'
+          name: Netto
+        chart_type: bar
+        stat_types: &id002
+        - change
+        title: Netto je Tag
+        period: day
+        days_to_show: 31
+      grid_options:
+        columns: full
+    - type: custom:arbeitszeit-steuer-entity-card
+      card:
+        type: statistics-graph
+        entities: *id001
+        chart_type: bar
+        stat_types: *id002
+        title: Netto je Woche
+        period: week
+        days_to_show: 120
+      grid_options:
+        columns: full
+- title: Steuer
+  path: steuer
+  icon: mdi:scale-balance
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: custom:arbeitszeit-steuer-tax-card
+      year: current
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: custom:arbeitszeit-steuer-tax-card
+      year: previous
+      grid_options:
+        columns: full

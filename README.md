@@ -59,6 +59,11 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - **Steuer** für das laufende Jahr und das Vorjahr als feste Sensoren.
 - **Tagesabschluss** um 23:55 Uhr mit Protokolleintrag. Spätere Korrekturen
   schließen den Tag neu ab (Revisionen).
+- **Dashboard mit eigenen Karten**, beim Einrichten automatisch angelegt:
+  Status mit Stempel-Buttons, Vorschläge beantworten, Sitzungen und Pausen
+  jedes Tages bearbeiten, nachtragen, entfernen oder eine laufende Sitzung
+  verwerfen, Steuer mit 180-Fahrten-Anzeige. Umbenannte Entitäten stören
+  nicht.
 - **Export** als CSV (Numbers/Excel) und **Import** der CSV-Dateien des alten
   YAML-Pakets.
 - Append-only-Journal: Korrekturen überschreiben nichts, das Original bleibt
@@ -111,19 +116,19 @@ Steuer“.** Der Assistent hat drei Schritte:
 3. **Arbeitstag & Abwesenheit**: Arbeitstage, Feiertagskalender,
    Abwesenheitskalender mit Stichworten, optional Workday-Sensor.
 
-Alles Weitere steht unter **Konfigurieren** (Optionen):
+Nach dem letzten Schritt legt die Integration das [Dashboard](#dashboard)
+„Arbeitszeit“ an.
 
-| Menüpunkt | Inhalt |
+Alles Weitere steht unter **Konfigurieren** (Optionen). Das Menü hat fünf
+Punkte; jede Seite ist in aufklappbare Abschnitte geteilt:
+
+| Menüpunkt | Abschnitte |
 | --- | --- |
-| Allgemein & Benachrichtigungen | wie oben, plus Pfad des Dashboards für die Links |
-| Arbeitstag & Abwesenheit | wie oben |
-| Arbeitszeit & Pausen | Tagessoll, Pausenstufen, Aufrunden; zeigt die Anwesenheitszeit inkl. Pause |
-| Erkennung Homeoffice (Laptop) | Laptop-Entität mit Live-Prüfung, Verzögerung online/offline |
-| Erkennung Büro (Zone) | Büro-Zone, Vorschläge an/aus |
-| Erkennung Dienstreise | Kalender und Stichwort, Entfernungsregel, Dienstwagen-Tracker |
-| Aktionen je Ort | Lichter, Schalter, Szenen, Skripte bei Start und Ende je Ort |
-| Dienstwagen | Kilometerstand-Sensor, Bruttolistenpreis, E-Auto-Faktor |
-| Steuerparameter je Jahr | Sätze eines Jahres überschreiben (z. B. Monate mit Dienstwagen) |
+| Allgemein | **Person & Arbeitsweg** (Person, Entfernung) · **Benachrichtigungen** (Dienst der Companion-App, „Vergessen?“, Erinnerung, Abendfrage) · **Dashboard** (Ziel der Links) |
+| Arbeitszeit & Arbeitstage | **Tagessoll & Pausen** (zeigt die Anwesenheit inkl. Pause) · **Arbeitstage** (Wochentage, Workday-Sensor) · **Feiertage & Abwesenheit** (Kalender, Stichworte) |
+| Erkennung | **Homeoffice – Laptop** (mit Live-Prüfung) · **Büro – Zone** · **Dienstreise** (Kalender, Stichwort, Entfernungsregel) |
+| Dienstwagen & Steuer | **Dienstwagen** (Position, Kilometerstand, Listenpreis, E-Auto-Faktor) · **Steuerparameter anpassen**: Jahr wählen, danach folgt die Seite mit den Sätzen |
+| Aktionen je Ort | je Ort ein Abschnitt: Lichter, Schalter, Szenen, Skripte bei Start und Ende |
 
 Nichts wird anhand von Entity-IDs geraten: Was nicht ausgewählt ist, wird
 nicht genutzt.
@@ -131,7 +136,9 @@ nicht genutzt.
 ## Entitäten
 
 Die Integration legt drei Geräte an. Die IDs gelten für eine deutsche
-Installation; bei Englisch heißen sie z. B. `sensor.working_time_today`.
+Installation; bei Englisch heißen sie z. B. `sensor.working_time_today`. Du
+kannst Entitäten umbenennen und Bereichen zuordnen: Das Dashboard findet sie
+trotzdem (siehe [Dashboard](#dashboard)).
 
 **Gerät „Arbeitszeit“**
 
@@ -262,8 +269,9 @@ Vorschläge kommen als Benachrichtigung der Companion-App. Die Buttons sind:
   (einstellbar, 0 = aus).
 - **Unbestätigt**: Was um Mitternacht noch offen ist, verfällt und wird im
   Tagesabschluss als „unbestätigte Vorschläge“ gezählt.
-- Jede Benachrichtigung verlinkt auf das Dashboard (Option „Pfad des
-  Dashboards“, Standard `/dashboard-arbeitszeit/0`).
+- Jede Benachrichtigung verlinkt auf das Dashboard (Optionen → Allgemein →
+  Dashboard, Standard `/arbeitszeit-steuer/0`).
+- Dieselben Antworten gibt es in der **Vorschläge-Karte** im Dashboard.
 
 ## Apple Home
 
@@ -292,25 +300,73 @@ die Sitzung, wird der passende offene Vorschlag hinfällig.
 
 ![Dashboard-Skizze](docs/skizzen/05-dashboard.png)
 
-*Skizze aus der Planung; das Beispiel unten ist in die Ansichten Heute, Saldo und Steuer aufgeteilt.*
+*Skizze aus der Planung; das angelegte Dashboard ist in die Ansichten Heute, Saldo und Steuer aufgeteilt.*
 
-Ein Dashboard nur mit Standardkarten liegt unter
-[`examples/lovelace/arbeitszeit.yaml`](examples/lovelace/arbeitszeit.yaml):
+Beim ersten Einrichten legt die Integration das Dashboard **„Arbeitszeit“**
+an (Seitenleiste, Adresse `/arbeitszeit-steuer`). Danach gehört es dir: Du
+kannst es unter Einstellungen → Dashboards umbenennen, bearbeiten oder
+löschen. Die Integration legt es nicht noch einmal von selbst an. Neu anlegen
+geht mit der Aktion `arbeitszeit_steuer.create_dashboard`.
 
-- **Heute**: Arbeit an/aus, Ort, Netto, „Soll erreicht um“, Saldo, Sitzungen,
-  Dienstwagen-Ankunft, offene Vorschläge mit Antwort-Buttons, Stempeln und
-  Korrekturen.
-- **Saldo**: Woche, Monat, Jahr, Verlauf.
-- **Steuer**: laufendes Jahr und Vorjahr. Eine Anzeige für die 180 Fahrten
-  zeigt grün unter 150, gelb von 150 bis 179 und rot ab 180.
+- **Heute**: Status, offene Vorschläge, Korrigieren, Schalter (Ort, Tagestyp,
+  Apple-Home-Stempel).
+- **Saldo**: Woche, Monat, Jahr und Verlauf je Tag und Woche.
+- **Steuer**: laufendes Jahr und Vorjahr.
 
-Anlegen: Einstellungen → Dashboards → Dashboard hinzufügen → „Neues Dashboard
-von Grund auf“, URL `dashboard-arbeitszeit`, dann im Rohkonfigurationseditor
-die Datei einfügen.
+### Karten
 
-Für Korrekturen ohne Entwicklerwerkzeuge gibt es Skripte mit Formularen
-(Sitzung nachtragen, Pause nachtragen, Tagestyp setzen, Export) unter
-[`examples/scripts/arbeitszeit.yaml`](examples/scripts/arbeitszeit.yaml).
+Die Karten werden mit der Integration geladen; eine Ressource musst du nicht
+eintragen. Unter „Karte hinzufügen“ findest du sie als „Arbeitszeit: …“.
+
+| Karte | Inhalt | Optionen |
+| --- | --- | --- |
+| `custom:arbeitszeit-steuer-status-card` | Eingestempelt seit, Netto heute, „Soll erreicht“, Saldo Woche, Sitzungen, Dienstwagen-Ankunft; Buttons Homeoffice, Büro, Dienstreise, Feierabend | `title`, `show_buttons: false` |
+| `custom:arbeitszeit-steuer-suggestions-card` | Offene Vorschläge mit denselben Antworten wie die Benachrichtigung, inkl. „Andere Zeit …“ und „Zeiten korrigieren …“; ohne Vorschlag unsichtbar | `title`, `show_empty: true` |
+| `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen) und **Export** | `title`, `tab: day_type` |
+| `custom:arbeitszeit-steuer-tax-card` | 180-Fahrten-Anzeige (grün unter 150, gelb ab 150, rot ab 180), Tage und Beträge, Hinweis „keine Steuerberatung“ | `year: current` oder `previous`, `warning: 150` |
+| `custom:arbeitszeit-steuer-entity-card` | Hülle für jede Standardkarte mit `@schlüssel` statt Entity-ID | `card: {…}` |
+
+Entfernen bedeutet: Das Original bleibt im Journal, der Tag wird neu
+abgeschlossen. Eine verworfene laufende Sitzung zählt nicht als Arbeitszeit,
+die Ende-Aktionen des Orts laufen wie beim Ausstempeln.
+
+### Verweise auf Entitäten
+
+Das Dashboard enthält **keine Entity-IDs**. Die Karten fragen die Integration
+über die eindeutige ID (`unique_id`), welche Entität gemeint ist. Darum
+funktioniert alles weiter, wenn du Entitäten umbenennst, einem Bereich
+zuordnest oder die Systemsprache anders ist.
+
+Für Standardkarten (Kachel, Messanzeige, Statistik …) gibt es die Hülle:
+
+```yaml
+type: custom:arbeitszeit-steuer-entity-card
+card:
+  type: tile
+  entity: "@work_today"
+```
+
+Jeder Text der Form `"@schlüssel"` in `card` wird ersetzt. Ist die Entität
+deaktiviert, blendet sich die Karte aus.
+
+| Schlüssel | Entität |
+| --- | --- |
+| `work_today`, `work_week`, `work_month`, `work_year` | Netto heute, Woche, Monat, Jahr |
+| `saldo_week`, `saldo_month`, `saldo_year` | Saldo |
+| `current_session`, `target_reached`, `open_suggestions` | Laufende Sitzung, Soll erreicht um, offene Vorschläge |
+| `work_active`, `work_location`, `day_type_today` | Arbeit aktiv, Arbeitsort, Tagestyp heute |
+| `apple_home_homeoffice`, `apple_home_office`, `apple_home_business_trip` | Stempel-Schalter für Apple Home |
+| `workday_today`, `forgotten` | Heute Arbeitstag, Ausstempeln vergessen |
+| `tax_current.<x>`, `tax_previous.<x>` | Steuer laufendes Jahr / Vorjahr; `<x>`: `home_office_days`, `office_days`, `company_car_trips`, `business_trip_days`, `vacation_days`, `sick_days`, `home_office_allowance`, `commute_allowance`, `flat_rate_value`, `single_trip_value`, `difference`, `remaining_trips` |
+
+Die Konfiguration des Dashboards steht auch unter
+[`examples/lovelace/arbeitszeit.yaml`](examples/lovelace/arbeitszeit.yaml).
+Für ein eigenes Dashboard: `create_dashboard` mit `nur_konfiguration: true`
+ausführen und die Antwort im Rohkonfigurationseditor einfügen.
+
+Klappt das automatische Anlegen nicht (z. B. nach einer Änderung in Home
+Assistant), erscheint unter Einstellungen → Reparaturen ein Hinweis mit dem
+Weg von Hand. Die Karten funktionieren trotzdem.
 
 ## Arbeitszeit, Pausen und Saldo
 
@@ -381,15 +437,19 @@ Benachrichtigungen.
 | `arbeitszeit_steuer.start` | Einstempeln (beendet eine Sitzung an anderem Ort) | `ort: office`, `zeitpunkt: "7:55"` |
 | `arbeitszeit_steuer.stop` | Ausstempeln | `zeitpunkt: "16:30"` |
 | `arbeitszeit_steuer.set_tagestyp` | Tagestyp, auch rückwirkend; Rad statt Dienstwagen | `datum: 2026-03-02`, `typ: vacation` / `dienstwagen_genutzt: nein` |
-| `arbeitszeit_steuer.correct_session` | Sitzung nachtragen, ändern (`sitzung_id`) oder löschen (`loeschen: true`) | `datum`, `start`, `ende`, `ort`, `begruendung` |
-| `arbeitszeit_steuer.add_pause` | Pause als Zeitraum oder Dauer | `start: "12:00"`, `ende: "12:40"` oder `dauer: 30` |
+| `arbeitszeit_steuer.correct_session` | Sitzung nachtragen, ändern (`sitzung_id`) oder löschen (`loeschen: true`); die laufende Sitzung wird dabei verworfen | `datum`, `start`, `ende`, `ort`, `begruendung` |
+| `arbeitszeit_steuer.add_pause` | Pause als Zeitraum oder Dauer nachtragen oder löschen (`pause_id`, `loeschen: true`) | `start: "12:00"`, `ende: "12:40"` oder `dauer: 30` |
 | `arbeitszeit_steuer.respond_suggestion` | Vorschlag beantworten (ohne ID: neuester) | `antwort: confirm` |
 | `arbeitszeit_steuer.export` | CSV-Export | `von: 2026-01-01`, `bis: 2026-12-31` |
 | `arbeitszeit_steuer.import_csv` | Altdaten aus dem YAML-Paket | `datei: sitzungen.csv` |
+| `arbeitszeit_steuer.create_dashboard` | Dashboard neu anlegen oder nur die Konfiguration zurückgeben | `url_path: arbeitszeit-steuer`, `nur_konfiguration: true` |
 
 Mögliche Antworten für `respond_suggestion`: `confirm`, `minus_15`,
 `plus_15`, `pause`, `finished`, `stop_now`, `no_car`, `ignore`, `homeoffice`,
-`office`, `business_trip`.
+`office`, `business_trip`, `other_location`, `cancel` sowie `time` und
+`ranges` mit dem Text im Feld `eingabe` (z. B. `8:05` bzw.
+`8:00-12:00, 12:30-16:45`). Die IDs von Sitzungen und Pausen zeigt die
+Korrektur-Karte.
 
 Beispiel-Automation, die beim Verlassen des Hauses nach 18 Uhr ausstempelt:
 
@@ -441,7 +501,9 @@ werden gemeldet. Ein absoluter Pfad funktioniert nur, wenn er unter
   (append-only). Korrekturen sind neue Einträge mit Verweis auf das
   Original.
 - `/.storage/arbeitszeit_steuer.state`: laufende Sitzung, offene Vorschläge,
-  letzter abgeschlossener Tag.
+  letzter abgeschlossener Tag, ob das Dashboard angelegt wurde.
+- Das Dashboard speichert Home Assistant wie jedes andere
+  (`/.storage/lovelace.…`).
 - **Tagesabschluss** um 23:55 Uhr. War Home Assistant aus, werden fehlende
   Tage beim Start nachgeholt. Eine Sitzung über Mitternacht wird geteilt.
 - Die Dateien sind Teil der normalen Home-Assistant-Sicherung.
@@ -458,11 +520,17 @@ python3.14 -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt ruff
 ruff check . && ruff format --check .
 pytest
+
+# Karten im Browser (Node 20+)
+npm install --no-save playwright && npx playwright install chromium
+node tests/frontend/cards.test.cjs
 ```
 
 Die Tests nutzen `pytest-homeassistant-custom-component`. Sie decken Logik,
 Speicher, Services, Config Flow, Entitäten, Erkennung, Benachrichtigungen,
-Export, Import und die Beispiele ab.
+Export, Import, Dashboard und WebSocket-Befehle ab. Die Karten prüft ein
+Browser-Test mit nachgebildetem `hass`-Objekt (Deutsch, Englisch, umbenannte
+Entität).
 
 ## Lizenz
 
