@@ -1,0 +1,401 @@
+"""Projection of the journal: effective sessions, day types and day summaries."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, tzinfo
+from typing import NamedTuple
+
+from .const import DayType, Location, Source
+from .logic.breaks import BreakRule, WorkTime, compute_work_time
+from .logic.day_type import resolve_day_type
+from .logic.split import local_midnight
+from .models import (
+    BreakEntry,
+    CarEvent,
+    CarEventEntry,
+    DayClosingEntry,
+    DayFlagEntry,
+    DayTypeEntry,
+    JournalEntry,
+    OdometerEntry,
+    OpenSession,
+    SessionEntry,
+    VoidEntry,
+)
+
+# Reasons for the company car flag of an office day
+CAR_REASON_MANUAL = "manual"
+CAR_REASON_TRACKER = "car_tracker"
+CAR_REASON_ODOMETER = "odometer"
+CAR_REASON_DEFAULT = "default"
+
+
+class Span(NamedTuple):
+    """A session within a day (``session_id`` of the journal or the open session)."""
+
+    start: datetime
+    end: datetime
+    location: Location
+    session_id: str
+    is_open: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DaySettings:
+    """Settings that influence the evaluation of a day."""
+
+    break_rule: BreakRule = field(default_factory=BreakRule)
+    target_minutes: int = 480
+    distance_km: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class DaySummary:
+    """Evaluation of one calendar day."""
+
+    day: date
+    day_type: DayType
+    overridden_day_type: DayType | None
+    manual_day_type: DayType | None  # user choice or calendar, None = automatic
+    work: WorkTime
+    sessions: tuple[Span, ...]
+    open_since: datetime | None
+    holiday: str | None
+    company_car_used: bool | None  # only for office days
+    company_car_reason: str | None
+    car_arrival: datetime | None
+    car_departure: datetime | None
+    odometer_start: float | None
+    odometer_end: float | None
+
+    @property
+    def net_minutes(self) -> int:
+        """Net working time."""
+        return self.work.net_minutes
+
+    @property
+    def is_work_day(self) -> bool:
+        """Whether the day counts as a working day (any work type)."""
+        return self.day_type in (DayType.HOMEOFFICE, DayType.OFFICE, DayType.BUSINESS_TRIP)
+
+    @property
+    def company_car_trip(self) -> bool:
+        """Office day on which the company car was used."""
+        return self.day_type == DayType.OFFICE and bool(self.company_car_used)
+
+
+def target_for_day(day_type: DayType, scheduled_workday: bool, target_minutes: int) -> int:
+    """Daily target: only on scheduled workdays; vacation and sick days are neutral.
+
+    A day marked as *free* on a scheduled workday (e.g. a flexitime day off)
+    keeps its target and therefore reduces the balance.
+    """
+    if not scheduled_workday:
+        return 0
+    if day_type in (DayType.VACATION, DayType.SICK):
+        return 0
+    return target_minutes
+
+
+@dataclass(frozen=True, slots=True)
+class YearCounts:
+    """Counters of a year used for the tax evaluation."""
+
+    home_office_days: int = 0
+    office_days: int = 0
+    company_car_trips: int = 0
+    business_trip_days: int = 0
+    vacation_days: int = 0
+    sick_days: int = 0
+
+
+class Ledger:
+    """In-memory index of the journal."""
+
+    def __init__(self, tz: tzinfo, entries: Iterable[JournalEntry] = ()) -> None:
+        """Build the index."""
+        self._tz = tz
+        self._entries: dict[str, JournalEntry] = {}
+        self._by_day: dict[date, list[JournalEntry]] = defaultdict(list)
+        self._superseded: set[str] = set()
+        self._voided: set[str] = set()
+        self._cache: dict[date, tuple[DaySettings, DaySummary]] = {}
+        self.extend(entries)
+
+    # ------------------------------------------------------------------
+    # Index maintenance
+    # ------------------------------------------------------------------
+    def set_timezone(self, tz: tzinfo) -> None:
+        """Change the time zone (clears cached summaries)."""
+        self._tz = tz
+        self._cache.clear()
+
+    def invalidate(self) -> None:
+        """Drop cached summaries (e.g. after a settings change)."""
+        self._cache.clear()
+
+    def add(self, entry: JournalEntry) -> set[date]:
+        """Add an entry; returns the days whose evaluation changed."""
+        self._entries[entry.id] = entry
+        self._by_day[entry.day].append(entry)
+        changed = {entry.day}
+        target_id: str | None = None
+        if isinstance(entry, VoidEntry):
+            self._voided.add(entry.target)
+            target_id = entry.target
+        elif isinstance(entry, (SessionEntry, BreakEntry)) and entry.supersedes:
+            self._superseded.add(entry.supersedes)
+            target_id = entry.supersedes
+        if target_id and (target := self._entries.get(target_id)) is not None:
+            changed.add(target.day)
+        for day in changed:
+            self._cache.pop(day, None)
+        return changed
+
+    def extend(self, entries: Iterable[JournalEntry]) -> set[date]:
+        """Add several entries."""
+        changed: set[date] = set()
+        for entry in entries:
+            changed |= self.add(entry)
+        return changed
+
+    def get(self, entry_id: str) -> JournalEntry | None:
+        """Return an entry by id."""
+        return self._entries.get(entry_id)
+
+    def is_effective(self, entry_id: str) -> bool:
+        """Whether an entry is neither superseded nor voided."""
+        return entry_id not in self._superseded and entry_id not in self._voided
+
+    def days(self) -> list[date]:
+        """All days with journal entries, sorted."""
+        return sorted(day for day, items in self._by_day.items() if items)
+
+    def entries_for_day(self, day: date) -> list[JournalEntry]:
+        """All entries of a day in the order they were written."""
+        return list(self._by_day.get(day, ()))
+
+    # ------------------------------------------------------------------
+    # Effective values of a day
+    # ------------------------------------------------------------------
+    def sessions(self, day: date) -> list[SessionEntry]:
+        """Effective sessions of a day, sorted by start."""
+        items = [
+            e
+            for e in self._by_day.get(day, ())
+            if isinstance(e, SessionEntry) and self.is_effective(e.id)
+        ]
+        return sorted(items, key=lambda e: e.start)
+
+    def breaks(self, day: date) -> list[BreakEntry]:
+        """Effective manual breaks of a day."""
+        return [
+            e
+            for e in self._by_day.get(day, ())
+            if isinstance(e, BreakEntry) and self.is_effective(e.id)
+        ]
+
+    def _latest(self, day: date, cls: type, *, calendar: bool | None = None) -> JournalEntry | None:
+        latest: JournalEntry | None = None
+        for entry in self._by_day.get(day, ()):
+            if not isinstance(entry, cls):
+                continue
+            if calendar is not None and (entry.source == Source.CALENDAR) != calendar:
+                continue
+            latest = entry
+        return latest
+
+    def user_day_type(self, day: date) -> DayType | None:
+        """Day type chosen by the user (``None`` = automatic)."""
+        entry = self._latest(day, DayTypeEntry, calendar=False)
+        return entry.day_type if isinstance(entry, DayTypeEntry) else None
+
+    def calendar_entry(self, day: date) -> DayTypeEntry | None:
+        """Latest entry of the calendar track (absence calendars, holidays)."""
+        entry = self._latest(day, DayTypeEntry, calendar=True)
+        return entry if isinstance(entry, DayTypeEntry) else None
+
+    def manual_day_type(self, day: date) -> DayType | None:
+        """User choice, else calendar derived type, else ``None`` (automatic)."""
+        if (user := self.user_day_type(day)) is not None:
+            return user
+        cal = self.calendar_entry(day)
+        return cal.day_type if cal else None
+
+    def holiday(self, day: date) -> str | None:
+        """Name of the public holiday as recorded from the holiday calendar."""
+        cal = self.calendar_entry(day)
+        return cal.holiday if cal else None
+
+    def company_car_flag(self, day: date) -> bool | None:
+        """Explicit company car flag (``None`` = automatic)."""
+        entry = self._latest(day, DayFlagEntry)
+        return entry.company_car_used if isinstance(entry, DayFlagEntry) else None
+
+    def car_events(self, day: date) -> list[CarEventEntry]:
+        """Company car events at the office, sorted by time."""
+        items = [e for e in self._by_day.get(day, ()) if isinstance(e, CarEventEntry)]
+        return sorted(items, key=lambda e: e.at)
+
+    def car_arrival(self, day: date) -> datetime | None:
+        """First arrival of the company car at the office."""
+        arrivals = [e.at for e in self.car_events(day) if e.event == CarEvent.ARRIVE]
+        return arrivals[0] if arrivals else None
+
+    def car_departure(self, day: date) -> datetime | None:
+        """Last departure of the company car from the office."""
+        departures = [e.at for e in self.car_events(day) if e.event == CarEvent.LEAVE]
+        return departures[-1] if departures else None
+
+    def odometer_readings(self, day: date) -> list[OdometerEntry]:
+        """Odometer readings of a day, sorted by time."""
+        items = [e for e in self._by_day.get(day, ()) if isinstance(e, OdometerEntry)]
+        return sorted(items, key=lambda e: e.at)
+
+    def closing(self, day: date) -> DayClosingEntry | None:
+        """Latest closing record of a day."""
+        closings = [e for e in self._by_day.get(day, ()) if isinstance(e, DayClosingEntry)]
+        return max(closings, key=lambda e: e.revision) if closings else None
+
+    # ------------------------------------------------------------------
+    # Evaluation
+    # ------------------------------------------------------------------
+    def _open_part(
+        self, day: date, open_session: OpenSession | None, now: datetime | None
+    ) -> tuple[datetime, datetime] | None:
+        if open_session is None or now is None:
+            return None
+        day_start = local_midnight(day, self._tz)
+        day_end = local_midnight(day + timedelta(days=1), self._tz)
+        start = max(open_session.start, day_start)
+        end = min(now, day_end)
+        # A session that just started (zero length) still marks the day.
+        if end < start or start >= day_end:
+            return None
+        return start, end
+
+    def _company_car(
+        self, day: date, day_type: DayType, distance_km: int
+    ) -> tuple[bool | None, str | None]:
+        if day_type != DayType.OFFICE:
+            return None, None
+        flag = self.company_car_flag(day)
+        if flag is not None:
+            return flag, CAR_REASON_MANUAL
+        if self.car_arrival(day) is not None:
+            return True, CAR_REASON_TRACKER
+        readings = self.odometer_readings(day)
+        if (
+            distance_km > 0
+            and len(readings) >= 2
+            and readings[-1].value_km - readings[0].value_km >= distance_km
+        ):
+            return True, CAR_REASON_ODOMETER
+        return True, CAR_REASON_DEFAULT
+
+    def summarize(
+        self,
+        day: date,
+        settings: DaySettings,
+        open_session: OpenSession | None = None,
+        now: datetime | None = None,
+    ) -> DaySummary:
+        """Evaluate a day (including the running part of an open session)."""
+        open_part = self._open_part(day, open_session, now)
+        if open_part is None and (cached := self._cache.get(day)) and cached[0] == settings:
+            return cached[1]
+
+        sessions = self.sessions(day)
+        spans: list[Span] = [Span(s.start, s.end, s.location, s.id) for s in sessions]
+        if open_part is not None and open_session is not None:
+            spans.append(
+                Span(open_part[0], open_part[1], open_session.location, open_session.id, True)
+            )
+        spans.sort(key=lambda s: s.start)
+
+        manual_break = sum(max(0, b.minutes) for b in self.breaks(day))
+        work = compute_work_time(
+            [(s.start, s.end) for s in spans], manual_break, settings.break_rule
+        )
+
+        manual = self.manual_day_type(day)
+        resolved = resolve_day_type((s.location for s in spans), manual)
+        car_used, car_reason = self._company_car(day, resolved.day_type, settings.distance_km)
+        readings = self.odometer_readings(day)
+
+        summary = DaySummary(
+            day=day,
+            day_type=resolved.day_type,
+            overridden_day_type=resolved.overridden,
+            manual_day_type=manual,
+            work=work,
+            sessions=tuple(spans),
+            open_since=open_session.start if open_part is not None and open_session else None,
+            holiday=self.holiday(day),
+            company_car_used=car_used,
+            company_car_reason=car_reason,
+            car_arrival=self.car_arrival(day),
+            car_departure=self.car_departure(day),
+            odometer_start=readings[0].value_km if readings else None,
+            odometer_end=readings[-1].value_km if readings else None,
+        )
+        if open_part is None:
+            self._cache[day] = (settings, summary)
+        return summary
+
+    def year_counts(
+        self,
+        year: int,
+        settings: DaySettings,
+        until: date | None = None,
+        open_session: OpenSession | None = None,
+        now: datetime | None = None,
+    ) -> YearCounts:
+        """Count day types of ``year`` (up to and including ``until``)."""
+        counts = defaultdict(int)
+        days = {d for d in self.days() if d.year == year}
+        if open_session is not None and now is not None:
+            today = now.astimezone(self._tz).date()
+            if today.year == year:
+                days.add(today)
+        for day in days:
+            if until is not None and day > until:
+                continue
+            summary = self.summarize(day, settings, open_session, now)
+            match summary.day_type:
+                case DayType.HOMEOFFICE:
+                    counts["home_office_days"] += 1
+                case DayType.OFFICE:
+                    counts["office_days"] += 1
+                    if summary.company_car_trip:
+                        counts["company_car_trips"] += 1
+                case DayType.BUSINESS_TRIP:
+                    counts["business_trip_days"] += 1
+                case DayType.VACATION:
+                    counts["vacation_days"] += 1
+                case DayType.SICK:
+                    counts["sick_days"] += 1
+        return YearCounts(**counts)
+
+    def closed_saldo(self, start: date, end: date) -> int:
+        """Sum of the balance of all closed days in ``start``..``end``."""
+        total = 0
+        day = start
+        while day <= end:
+            if (closing := self.closing(day)) is not None:
+                total += closing.saldo_minutes
+            day += timedelta(days=1)
+        return total
+
+    def closed_days(self, start: date, end: date) -> list[DayClosingEntry]:
+        """Closing records of all days in ``start``..``end`` that have one."""
+        result: list[DayClosingEntry] = []
+        day = start
+        while day <= end:
+            if (closing := self.closing(day)) is not None:
+                result.append(closing)
+            day += timedelta(days=1)
+        return result

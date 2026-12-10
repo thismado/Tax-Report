@@ -1,0 +1,60 @@
+"""Arbeitszeit & Steuer: time tracking and tax evaluation for Home Assistant.
+
+The tax evaluation is an aid for the tax return and does not replace tax
+advice. The integration is not a logbook for the company car.
+"""
+
+from __future__ import annotations
+
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .assistant import SuggestionAssistant
+from .const import DOMAIN
+from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
+from .detectors import Detectors
+from .services import async_setup_services
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the services."""
+    async_setup_services(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> bool:
+    """Set up from a config entry."""
+    coordinator = ArbeitszeitCoordinator(hass, entry)
+    await coordinator.async_initialize()
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+
+    assistant = SuggestionAssistant(hass, coordinator)
+    coordinator.assistant = assistant
+    await assistant.async_setup()
+    await Detectors(hass, coordinator, assistant).async_setup()
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> None:
+    """Reload after the options changed."""
+    await hass.config_entries.async_reload(entry.entry_id)

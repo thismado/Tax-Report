@@ -1,0 +1,163 @@
+start:
+  fields:
+    ort:
+      required: true
+      example: homeoffice
+      selector:
+        select:
+          translation_key: location
+          options:
+            - homeoffice
+            - office
+            - business_trip
+    zeitpunkt:
+      example: "08:05"
+      selector:
+        text:
+
+stop:
+  fields:
+    zeitpunkt:
+      example: "16:45"
+      selector:
+        text:
+
+set_tagestyp:
+  fields:
+    datum:
+      example: "2026-12-23"
+      selector:
+        date:
+    typ:
+      example: vacation
+      selector:
+        select:
+          translation_key: day_type
+          options:
+            - automatisch
+            - free
+            - homeoffice
+            - office
+            - business_trip
+            - vacation
+            - sick
+    dienstwagen_genutzt:
+      example: nein
+      selector:
+        select:
+          translation_key: company_car
+          options:
+            - ja
+            - nein
+            - automatisch
+    begruendung:
+      selector:
+        text:
+
+correct_session:
+  fields:
+    datum:
+      example: "2026-12-07"
+      selector:
+        date:
+    start:
+      example: "07:58"
+      selector:
+        time:
+    ende:
+      example: "16:24"
+      selector:
+        time:
+    ort:
+      selector:
+        select:
+          translation_key: location
+          options:
+            - homeoffice
+            - office
+            - business_trip
+    begruendung:
+      example: Laptop erst später eingeschaltet
+      selector:
+        text:
+    sitzung_id:
+      selector:
+        text:
+    loeschen:
+      default: false
+      selector:
+        boolean:
+
+add_pause:
+  fields:
+    datum:
+      selector:
+        date:
+    start:
+      example: "12:00"
+      selector:
+        time:
+    ende:
+      example: "12:30"
+      selector:
+        time:
+    dauer:
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 600
+          unit_of_measurement: min
+          mode: box
+    begruendung:
+      selector:
+        text:
+
+respond_suggestion:
+  fields:
+    vorschlag_id:
+      selector:
+        text:
+    antwort:
+      required: true
+      example: confirm
+      selector:
+        select:
+          translation_key: answer
+          options:
+            - confirm
+            - minus_15
+            - plus_15
+            - pause
+            - finished
+            - stop_now
+            - no_car
+            - ignore
+            - homeoffice
+            - office
+            - business_trip
+    zeitpunkt:
+      example: "08:05"
+      selector:
+        text:
+
+export:
+  fields:
+    von:
+      required: true
+      example: "2026-01-01"
+      selector:
+        date:
+    bis:
+      required: true
+      example: "2026-12-31"
+      selector:
+        date:
+
+import_csv:
+  fields:
+    datei:
+      required: true
+      example: arbeitszeit_sitzungen.csv
+      selector:
+        text:

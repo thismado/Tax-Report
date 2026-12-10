@@ -1,0 +1,6 @@
+{
+  "name": "Arbeitszeit & Steuer",
+  "homeassistant": "2026.10.0",
+  "country": ["DE"],
+  "render_readme": true
+}

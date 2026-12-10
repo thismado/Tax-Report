@@ -1,0 +1,656 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Person & places",
+        "description": "Step 1 of 3. The home zone is used automatically.",
+        "data": {
+          "person": "Person",
+          "office_zone": "Office zone",
+          "distance_km": "Distance home – first place of work (full km)"
+        },
+        "data_description": {
+          "office_zone": "Create the zone first under Settings › Areas & zones.",
+          "distance_km": "Shortest road distance in full km. Used for the commuting allowance and the company car."
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "Step 2 of 3.",
+        "data": {
+          "notify_service": "Companion app notify service",
+          "reminder_time": "\"Forgotten?\" at",
+          "forgotten_hours": "Forgotten after",
+          "suggestion_reminder_minutes": "Remind of suggestions after",
+          "evening_time": "Evening check at",
+          "evening_enabled": "Evening check \"… is that right?\""
+        },
+        "data_description": {
+          "notify_service": "e.g. notify.mobile_app_iphone. Suggestions arrive as notifications with buttons.",
+          "reminder_time": "If you are still clocked in at this time, Home Assistant asks.",
+          "forgotten_hours": "A session running longer counts as forgotten.",
+          "suggestion_reminder_minutes": "0 = no reminder."
+        }
+      },
+      "workday": {
+        "title": "Working day & absence",
+        "description": "Step 3 of 3. Detection, company car and location actions are in the options.",
+        "data": {
+          "workdays": "Working days",
+          "holiday_calendar": "Holiday calendar (Holiday integration)",
+          "absence_calendars": "Absence calendars",
+          "keywords_vacation": "Keyword vacation",
+          "keywords_sick": "Keyword sick",
+          "keywords_free": "Keyword free",
+          "workday_entity": "Workday sensor (optional)"
+        },
+        "data_description": {
+          "holiday_calendar": "Every event in this calendar makes the day free.",
+          "absence_calendars": "Events with the keywords below set the day type.",
+          "keywords_vacation": "Separate several with commas. Matches at the start of a word.",
+          "workday_entity": "If it is off, today is no working day."
+        }
+      }
+    },
+    "error": {
+      "no_workdays": "Select at least one working day."
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "What do you want to change?",
+        "menu_options": {
+          "general": "General & notifications",
+          "workday": "Working day & absence",
+          "worktime": "Working time & breaks",
+          "laptop": "Home office detection (laptop)",
+          "office": "Office detection (zone)",
+          "business_trip": "Business trip detection",
+          "actions": "Actions per location",
+          "car": "Company car",
+          "tax": "Tax parameters per year"
+        }
+      },
+      "general": {
+        "title": "General & notifications",
+        "data": {
+          "person": "Person",
+          "office_zone": "Office zone",
+          "distance_km": "Distance home – first place of work (full km)",
+          "notify_service": "Companion app notify service",
+          "reminder_time": "\"Forgotten?\" at",
+          "forgotten_hours": "Forgotten after",
+          "suggestion_reminder_minutes": "Remind of suggestions after",
+          "evening_time": "Evening check at",
+          "evening_enabled": "Evening check \"… is that right?\"",
+          "dashboard_path": "Dashboard path (link in notifications)"
+        },
+        "data_description": {
+          "office_zone": "Create the zone first under Settings › Areas & zones.",
+          "distance_km": "Shortest road distance in full km. Used for the commuting allowance and the company car.",
+          "notify_service": "e.g. notify.mobile_app_iphone. Suggestions arrive as notifications with buttons.",
+          "reminder_time": "If you are still clocked in at this time, Home Assistant asks.",
+          "forgotten_hours": "A session running longer counts as forgotten.",
+          "suggestion_reminder_minutes": "0 = no reminder.",
+          "dashboard_path": "e.g. /dashboard-arbeitszeit/0"
+        }
+      },
+      "workday": {
+        "title": "Working day & absence",
+        "data": {
+          "workdays": "Working days",
+          "holiday_calendar": "Holiday calendar (Holiday integration)",
+          "absence_calendars": "Absence calendars",
+          "keywords_vacation": "Keyword vacation",
+          "keywords_sick": "Keyword sick",
+          "keywords_free": "Keyword free",
+          "workday_entity": "Workday sensor (optional)"
+        },
+        "data_description": {
+          "holiday_calendar": "Every event in this calendar makes the day free.",
+          "absence_calendars": "Events with the keywords below set the day type.",
+          "keywords_vacation": "Separate several with commas. Matches at the start of a word.",
+          "workday_entity": "If it is off, today is no working day."
+        }
+      },
+      "worktime": {
+        "title": "Daily target & breaks",
+        "description": "Presence including break for this target: {presence} h. Gaps between sessions and entered breaks count as break.",
+        "data": {
+          "daily_target_hours": "Target per working day",
+          "break_auto": "Automatic break deduction",
+          "break_threshold_1_hours": "Working time above (level 1)",
+          "break_minutes_1": "Break (level 1)",
+          "break_threshold_2_hours": "Working time above (level 2)",
+          "break_minutes_2": "Break (level 2)",
+          "break_round_up": "Round recorded breaks up"
+        },
+        "data_description": {
+          "break_round_up": "Gaps between sessions and entered breaks are topped up to the full break."
+        }
+      },
+      "laptop": {
+        "title": "Laptop on the home network",
+        "description": "Live check: {live}\n\nCompany laptops often do not answer pings and use random MAC addresses. Check that the entity switches reliably before using it (see README).",
+        "data": {
+          "laptop_entity": "Laptop (device_tracker or binary_sensor)",
+          "laptop_online_minutes": "Online after",
+          "laptop_offline_minutes": "Offline after"
+        },
+        "data_description": {
+          "laptop_entity": "Must switch reliably between home/on and away/off."
+        }
+      },
+      "office": {
+        "title": "Office zone",
+        "description": "Entering and leaving the office zone create suggestions.",
+        "data": {
+          "office_zone": "Office zone",
+          "office_zone_detection": "Use the office zone for suggestions"
+        },
+        "data_description": {
+          "office_zone": "Create the zone first under Settings › Areas & zones."
+        }
+      },
+      "business_trip": {
+        "title": "Business trip",
+        "description": "Start is leaving the home zone, end is the return.",
+        "data": {
+          "trip_calendar": "Calendar",
+          "trip_keyword": "Keyword",
+          "trip_distance_rule": "Distance rule",
+          "trip_distance_km": "From distance",
+          "trip_position_source": "Position from",
+          "car_tracker": "Company car position (optional)"
+        },
+        "data_description": {
+          "trip_distance_rule": "Leaving home further than the distance stamps a business trip.",
+          "car_tracker": "Arrival and departure of the company car at the office appear in notifications and on the dashboard."
+        }
+      },
+      "actions": {
+        "title": "Actions per location",
+        "description": "Lights, switches, scenes and scripts are allowed. Scenes and scripts are activated at the end too.",
+        "data": {
+          "actions_homeoffice_start": "Home office: switch on at start",
+          "actions_homeoffice_end": "Home office: switch off at end",
+          "actions_office_start": "Office: switch on at start",
+          "actions_office_end": "Office: switch off at end",
+          "actions_business_trip_start": "Business trip: switch on at start",
+          "actions_business_trip_end": "Business trip: switch off at end"
+        }
+      },
+      "car": {
+        "title": "Company car",
+        "description": "This integration is not a logbook. It only counts office days with the company car for the 0.002 % rule.",
+        "data": {
+          "odometer_sensor": "Odometer sensor",
+          "list_price": "Gross list price",
+          "ev_factor": "EV factor"
+        },
+        "data_description": {
+          "list_price": "Domestic gross list price at first registration incl. extras.",
+          "ev_factor": "1 = combustion, 0.5 = hybrid/expensive EV, 0.25 = EV below the price limit."
+        }
+      },
+      "tax": {
+        "title": "Tax parameters",
+        "data": {
+          "tax_year": "Tax year"
+        }
+      },
+      "tax_year": {
+        "title": "Tax parameters {year}",
+        "description": "Defaults come from the central parameter file; changes apply to {year} only. An aid, not tax advice.",
+        "data": {
+          "home_office_rate": "Home office allowance per day",
+          "home_office_max_days": "Maximum days",
+          "commute_rate_first_20_km": "Commuting allowance per km (km 1–20)",
+          "commute_rate_from_21_km": "Commuting allowance per km (from km 21)",
+          "flat_rate_percent": "Company car flat rate (% per km and month)",
+          "single_trip_percent": "Company car single valuation (% per km and trip)",
+          "single_trip_max_trips": "Maximum trips",
+          "car_months": "Months with company car"
+        }
+      }
+    },
+    "error": {
+      "no_workdays": "Select at least one working day."
+    }
+  },
+  "selector": {
+    "weekday": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "position_source": {
+      "options": {
+        "person": "Person",
+        "car": "Company car"
+      }
+    },
+    "ev_factor": {
+      "options": {
+        "1": "1 (combustion)",
+        "0_5": "0.5",
+        "0_25": "0.25"
+      }
+    },
+    "location": {
+      "options": {
+        "homeoffice": "Home office",
+        "office": "Office",
+        "business_trip": "Business trip"
+      }
+    },
+    "day_type": {
+      "options": {
+        "automatisch": "Automatic",
+        "free": "Free",
+        "homeoffice": "Home office",
+        "office": "Office",
+        "business_trip": "Business trip",
+        "vacation": "Vacation",
+        "sick": "Sick"
+      }
+    },
+    "company_car": {
+      "options": {
+        "ja": "Yes",
+        "nein": "No (e.g. bike)",
+        "automatisch": "Automatic"
+      }
+    },
+    "answer": {
+      "options": {
+        "confirm": "Confirm",
+        "minus_15": "−15 min",
+        "plus_15": "+15 min",
+        "pause": "Break",
+        "finished": "Done for today",
+        "stop_now": "End now",
+        "no_car": "Without company car (bike)",
+        "ignore": "Ignore",
+        "homeoffice": "Home office",
+        "office": "Office",
+        "business_trip": "Business trip"
+      }
+    }
+  },
+  "device": {
+    "work": {
+      "name": "Working time"
+    },
+    "tax_current": {
+      "name": "Tax current year"
+    },
+    "tax_previous": {
+      "name": "Tax previous year"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "workday_today": {
+        "name": "Working day today",
+        "state_attributes": {
+          "grund": {
+            "name": "Reason",
+            "state": {
+              "workday": "Working day",
+              "not_a_workday": "Not a working day",
+              "holiday": "Holiday",
+              "workday_entity": "Workday sensor",
+              "vacation": "Vacation",
+              "sick": "Sick",
+              "free": "Free"
+            }
+          }
+        }
+      },
+      "forgotten": {
+        "name": "Forgot to clock out"
+      }
+    },
+    "select": {
+      "work_location": {
+        "name": "Work location",
+        "state": {
+          "homeoffice": "Home office",
+          "office": "Office",
+          "business_trip": "Business trip"
+        }
+      },
+      "day_type_today": {
+        "name": "Day type today",
+        "state": {
+          "automatic": "Automatic",
+          "free": "Free",
+          "homeoffice": "Home office",
+          "office": "Office",
+          "business_trip": "Business trip",
+          "vacation": "Vacation",
+          "sick": "Sick"
+        }
+      }
+    },
+    "switch": {
+      "work_active": {
+        "name": "Working"
+      },
+      "apple_home_homeoffice": {
+        "name": "Stamp home office"
+      },
+      "apple_home_office": {
+        "name": "Stamp office"
+      },
+      "apple_home_business_trip": {
+        "name": "Stamp business trip"
+      }
+    },
+    "sensor": {
+      "work_today": {
+        "name": "Today"
+      },
+      "work_week": {
+        "name": "Week"
+      },
+      "work_month": {
+        "name": "Month"
+      },
+      "work_year": {
+        "name": "Year"
+      },
+      "saldo_week": {
+        "name": "Balance week"
+      },
+      "saldo_month": {
+        "name": "Balance month"
+      },
+      "saldo_year": {
+        "name": "Balance year"
+      },
+      "current_session": {
+        "name": "Current session"
+      },
+      "open_suggestions": {
+        "name": "Open suggestions",
+        "unit_of_measurement": "suggestions"
+      },
+      "target_reached": {
+        "name": "Target reached at"
+      },
+      "home_office_days": {
+        "name": "Home office days",
+        "unit_of_measurement": "days"
+      },
+      "office_days": {
+        "name": "Office days",
+        "unit_of_measurement": "days"
+      },
+      "company_car_trips": {
+        "name": "Office days with company car",
+        "unit_of_measurement": "trips"
+      },
+      "business_trip_days": {
+        "name": "Business trip days",
+        "unit_of_measurement": "days"
+      },
+      "vacation_days": {
+        "name": "Vacation days",
+        "unit_of_measurement": "days"
+      },
+      "sick_days": {
+        "name": "Sick days",
+        "unit_of_measurement": "days"
+      },
+      "home_office_allowance": {
+        "name": "Home office allowance"
+      },
+      "commute_allowance": {
+        "name": "Commuting allowance"
+      },
+      "flat_rate_value": {
+        "name": "Benefit in kind 0.03 %"
+      },
+      "single_trip_value": {
+        "name": "Benefit in kind 0.002 %"
+      },
+      "difference": {
+        "name": "Difference in favour of single valuation"
+      },
+      "remaining_trips": {
+        "name": "Remaining trips up to 180",
+        "unit_of_measurement": "trips"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Clock in",
+      "description": "Starts a session; a running one elsewhere is ended first. Runs the location actions.",
+      "fields": {
+        "ort": {
+          "name": "Location",
+          "description": "Location of the session."
+        },
+        "zeitpunkt": {
+          "name": "Time",
+          "description": "Time (today) like 8:05, or date and time. Empty = now."
+        }
+      }
+    },
+    "stop": {
+      "name": "Clock out",
+      "description": "Ends the running session and runs the end actions.",
+      "fields": {
+        "zeitpunkt": {
+          "name": "Time",
+          "description": "Time (today) or date and time. Empty = now."
+        }
+      }
+    },
+    "set_tagestyp": {
+      "name": "Set day type",
+      "description": "Set vacation, sick, free or a work type, also retroactively; mark bike instead of company car.",
+      "fields": {
+        "datum": {
+          "name": "Date",
+          "description": "Empty = today."
+        },
+        "typ": {
+          "name": "Type",
+          "description": "\"Automatic\" removes the manual choice."
+        },
+        "dienstwagen_genutzt": {
+          "name": "Company car used",
+          "description": "Office days only: counts for the 0.002 % rule and the 180 trips."
+        },
+        "begruendung": {
+          "name": "Reason",
+          "description": "Stored in the journal."
+        }
+      }
+    },
+    "correct_session": {
+      "name": "Correct session",
+      "description": "Correction as a new entry, the original is kept. Without a session ID a session is added.",
+      "fields": {
+        "datum": {
+          "name": "Date",
+          "description": "Day of the session."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start time."
+        },
+        "ende": {
+          "name": "End",
+          "description": "End; before the start = next day."
+        },
+        "ort": {
+          "name": "Location",
+          "description": "Location."
+        },
+        "begruendung": {
+          "name": "Reason",
+          "description": "Stored in the journal."
+        },
+        "sitzung_id": {
+          "name": "Session ID",
+          "description": "ID from the attributes of \"Working time Today\"."
+        },
+        "loeschen": {
+          "name": "Delete",
+          "description": "Mark the session as deleted."
+        }
+      }
+    },
+    "add_pause": {
+      "name": "Add break",
+      "description": "Add a break as a time range or duration; it is topped up to the full break.",
+      "fields": {
+        "datum": {
+          "name": "Date",
+          "description": "Empty = today."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start of the break."
+        },
+        "ende": {
+          "name": "End",
+          "description": "End of the break."
+        },
+        "dauer": {
+          "name": "Duration",
+          "description": "Instead of start and end."
+        },
+        "begruendung": {
+          "name": "Reason",
+          "description": "Stored in the journal."
+        }
+      }
+    },
+    "respond_suggestion": {
+      "name": "Answer suggestion",
+      "description": "Answer an open suggestion, e.g. from a dashboard button.",
+      "fields": {
+        "vorschlag_id": {
+          "name": "Suggestion ID",
+          "description": "Empty = latest open suggestion."
+        },
+        "antwort": {
+          "name": "Answer",
+          "description": "Like the notification buttons."
+        },
+        "zeitpunkt": {
+          "name": "Time",
+          "description": "Other time than the suggested one."
+        }
+      }
+    },
+    "export": {
+      "name": "Export",
+      "description": "CSV to /config/arbeitszeit_steuer/export/: sessions, days, tax overview.",
+      "fields": {
+        "von": {
+          "name": "From",
+          "description": "First day."
+        },
+        "bis": {
+          "name": "To",
+          "description": "Last day."
+        }
+      }
+    },
+    "import_csv": {
+      "name": "Import old data",
+      "description": "Read CSV files of the YAML package (file in /config/arbeitszeit_steuer/import/).",
+      "fields": {
+        "datei": {
+          "name": "File",
+          "description": "File name in the import folder."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "The integration is not loaded."
+    },
+    "time_in_future": {
+      "message": "{time} is too far in the future."
+    },
+    "no_open_session": {
+      "message": "No session is running."
+    },
+    "end_before_start": {
+      "message": "The end is before the start ({start})."
+    },
+    "start_before_end": {
+      "message": "The new start is before the end of the running session ({time})."
+    },
+    "overlap": {
+      "message": "Overlaps the session {start}–{end}."
+    },
+    "nothing_to_change": {
+      "message": "Nothing to change was given."
+    },
+    "cannot_delete_open_session": {
+      "message": "The running session cannot be deleted; clock out first."
+    },
+    "unknown_session": {
+      "message": "Session {session_id} was not found."
+    },
+    "session_id_required": {
+      "message": "Deleting needs the session ID."
+    },
+    "date_required": {
+      "message": "Please give a date."
+    },
+    "start_end_required": {
+      "message": "Please give start and end."
+    },
+    "location_required": {
+      "message": "Please give a location."
+    },
+    "session_open": {
+      "message": "A session is still running for this day."
+    },
+    "break_required": {
+      "message": "Please give start and end or a duration."
+    },
+    "no_open_suggestion": {
+      "message": "There is no open suggestion."
+    },
+    "unknown_suggestion": {
+      "message": "Suggestion {suggestion_id} was not found."
+    },
+    "answer_not_possible": {
+      "message": "The answer \"{answer}\" does not fit this suggestion."
+    },
+    "file_not_found": {
+      "message": "File {file} was not found."
+    },
+    "invalid_file_name": {
+      "message": "Invalid file name: {file}."
+    },
+    "unknown_csv_format": {
+      "message": "The format of {file} was not recognised."
+    },
+    "range_invalid": {
+      "message": "\"To\" is before \"From\"."
+    }
+  }
+}

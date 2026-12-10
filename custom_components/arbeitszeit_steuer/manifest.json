@@ -1,0 +1,15 @@
+{
+  "domain": "arbeitszeit_steuer",
+  "name": "Arbeitszeit & Steuer",
+  "after_dependencies": ["calendar", "mobile_app", "person", "zone"],
+  "codeowners": ["@thismado"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/thismado/Tax-Report",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/thismado/Tax-Report/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

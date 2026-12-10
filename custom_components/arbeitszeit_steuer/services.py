@@ -1,0 +1,252 @@
+"""Services (fallback for shortcuts, dashboard and automations)."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, time
+from typing import Any
+
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
+import voluptuous as vol
+
+from .assistant import ANSWERS
+from .const import DOMAIN, DayType, Location, Source
+from .coordinator import UNCHANGED, ArbeitszeitCoordinator
+from .csv_import import async_import
+from .export import async_export
+from .logic.time_input import parse_time_input
+
+SERVICE_START = "start"
+SERVICE_STOP = "stop"
+SERVICE_SET_DAY_TYPE = "set_tagestyp"
+SERVICE_CORRECT_SESSION = "correct_session"
+SERVICE_ADD_BREAK = "add_pause"
+SERVICE_RESPOND = "respond_suggestion"
+SERVICE_EXPORT = "export"
+SERVICE_IMPORT = "import_csv"
+
+ATTR_LOCATION = "ort"
+ATTR_TIME = "zeitpunkt"
+ATTR_DATE = "datum"
+ATTR_TYPE = "typ"
+ATTR_COMPANY_CAR = "dienstwagen_genutzt"
+ATTR_START = "start"
+ATTR_END = "ende"
+ATTR_REASON = "begruendung"
+ATTR_SESSION_ID = "sitzung_id"
+ATTR_DELETE = "loeschen"
+ATTR_DURATION = "dauer"
+ATTR_SUGGESTION_ID = "vorschlag_id"
+ATTR_ANSWER = "antwort"
+ATTR_FROM = "von"
+ATTR_TO = "bis"
+ATTR_FILE = "datei"
+
+DAY_TYPE_AUTO = "automatisch"
+DAY_TYPE_AUTO_ALIASES = {DAY_TYPE_AUTO, "automatic"}
+CAR_YES = "ja"
+CAR_NO = "nein"
+CAR_AUTO = "automatisch"
+
+
+def _local_datetime(value: Any) -> datetime:
+    """A time (today) or a date and time; naive values are local time."""
+    if isinstance(value, datetime):
+        parsed: datetime | None = value
+    else:
+        text = str(value).strip()
+        if (clock := parse_time_input(text)) is not None:
+            return datetime.combine(
+                dt_util.now().date(), clock, tzinfo=dt_util.get_default_time_zone()
+            )
+        parsed = dt_util.parse_datetime(text)
+    if parsed is None:
+        raise vol.Invalid("invalid time, use HH:MM or YYYY-MM-DD HH:MM")
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
+    return parsed
+
+
+def _time(value: Any) -> time:
+    """Time of day; accepts the formats of the notification input too."""
+    if isinstance(value, time):
+        return value
+    if (clock := parse_time_input(str(value))) is not None:
+        return clock
+    return cv.time(value)
+
+
+LOCATIONS = [loc.value for loc in Location]
+
+START_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_LOCATION): vol.In(LOCATIONS),
+        vol.Optional(ATTR_TIME): _local_datetime,
+    }
+)
+STOP_SCHEMA = vol.Schema({vol.Optional(ATTR_TIME): _local_datetime})
+SET_DAY_TYPE_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DATE): cv.date,
+        vol.Optional(ATTR_TYPE): vol.In([*DAY_TYPE_AUTO_ALIASES, *(dt.value for dt in DayType)]),
+        vol.Optional(ATTR_COMPANY_CAR): vol.In([CAR_YES, CAR_NO, CAR_AUTO]),
+        vol.Optional(ATTR_REASON): cv.string,
+    }
+)
+CORRECT_SESSION_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DATE): cv.date,
+        vol.Optional(ATTR_START): _time,
+        vol.Optional(ATTR_END): _time,
+        vol.Optional(ATTR_LOCATION): vol.In(LOCATIONS),
+        vol.Optional(ATTR_REASON): cv.string,
+        vol.Optional(ATTR_SESSION_ID): cv.string,
+        vol.Optional(ATTR_DELETE, default=False): cv.boolean,
+    }
+)
+ADD_BREAK_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DATE): cv.date,
+        vol.Optional(ATTR_START): _time,
+        vol.Optional(ATTR_END): _time,
+        vol.Optional(ATTR_DURATION): vol.All(vol.Coerce(int), vol.Range(min=1, max=600)),
+        vol.Optional(ATTR_REASON): cv.string,
+    }
+)
+
+
+def get_coordinator(hass: HomeAssistant) -> ArbeitszeitCoordinator:
+    """The coordinator of the (single) loaded config entry."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
+    return entries[0].runtime_data
+
+
+def _today(call: ServiceCall) -> date:
+    return call.data.get(ATTR_DATE) or dt_util.now().date()
+
+
+async def _start(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    session = await coordinator.async_start(
+        Location(call.data[ATTR_LOCATION]), call.data.get(ATTR_TIME), Source.SERVICE
+    )
+    return {ATTR_SESSION_ID: session.id, ATTR_START: session.start.isoformat()}
+
+
+async def _stop(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    entries = await coordinator.async_stop(call.data.get(ATTR_TIME), Source.SERVICE)
+    return {"sitzungen": [e.id for e in entries]}
+
+
+async def _set_day_type(call: ServiceCall) -> None:
+    coordinator = get_coordinator(call.hass)
+    day_type: Any = UNCHANGED
+    if (raw := call.data.get(ATTR_TYPE)) is not None:
+        day_type = None if raw in DAY_TYPE_AUTO_ALIASES else DayType(raw)
+    car: Any = UNCHANGED
+    if (raw := call.data.get(ATTR_COMPANY_CAR)) is not None:
+        car = {CAR_YES: True, CAR_NO: False, CAR_AUTO: None}[raw]
+    await coordinator.async_set_day_type(
+        _today(call), day_type, car, Source.SERVICE, call.data.get(ATTR_REASON)
+    )
+
+
+async def _correct_session(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    location = call.data.get(ATTR_LOCATION)
+    entries = await coordinator.async_correct_session(
+        call.data.get(ATTR_DATE),
+        call.data.get(ATTR_START),
+        call.data.get(ATTR_END),
+        Location(location) if location else None,
+        call.data.get(ATTR_REASON),
+        call.data.get(ATTR_SESSION_ID),
+        call.data[ATTR_DELETE],
+    )
+    return {"eintraege": [e.id for e in entries]}
+
+
+async def _add_break(call: ServiceCall) -> None:
+    coordinator = get_coordinator(call.hass)
+    await coordinator.async_add_break(
+        _today(call),
+        call.data.get(ATTR_START),
+        call.data.get(ATTR_END),
+        call.data.get(ATTR_DURATION),
+        Source.SERVICE,
+        call.data.get(ATTR_REASON),
+    )
+
+
+RESPOND_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_SUGGESTION_ID): cv.string,
+        vol.Required(ATTR_ANSWER): vol.In(ANSWERS),
+        vol.Optional(ATTR_TIME): _local_datetime,
+    }
+)
+
+
+async def _respond(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    suggestion = await coordinator.assistant.async_respond(
+        call.data.get(ATTR_SUGGESTION_ID), call.data[ATTR_ANSWER], call.data.get(ATTR_TIME)
+    )
+    current = coordinator.assistant.get(suggestion.id) or suggestion
+    return {ATTR_SUGGESTION_ID: current.id, "status": current.status.value}
+
+
+EXPORT_SCHEMA = vol.Schema({vol.Required(ATTR_FROM): cv.date, vol.Required(ATTR_TO): cv.date})
+IMPORT_SCHEMA = vol.Schema({vol.Required(ATTR_FILE): cv.string})
+
+
+async def _export(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    first, last = call.data[ATTR_FROM], call.data[ATTR_TO]
+    if last < first:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="range_invalid")
+    return await async_export(coordinator, first, last)
+
+
+async def _import(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    return await async_import(coordinator, call.data[ATTR_FILE].strip())
+
+
+_SERVICES: dict[
+    str, tuple[Callable[[ServiceCall], Awaitable[Any]], vol.Schema, SupportsResponse]
+] = {
+    SERVICE_START: (_start, START_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_STOP: (_stop, STOP_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_SET_DAY_TYPE: (_set_day_type, SET_DAY_TYPE_SCHEMA, SupportsResponse.NONE),
+    SERVICE_CORRECT_SESSION: (
+        _correct_session,
+        CORRECT_SESSION_SCHEMA,
+        SupportsResponse.OPTIONAL,
+    ),
+    SERVICE_ADD_BREAK: (_add_break, ADD_BREAK_SCHEMA, SupportsResponse.NONE),
+    SERVICE_RESPOND: (_respond, RESPOND_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_EXPORT: (_export, EXPORT_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_IMPORT: (_import, IMPORT_SCHEMA, SupportsResponse.OPTIONAL),
+}
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the services."""
+    for name, (handler, schema, supports_response) in _SERVICES.items():
+        hass.services.async_register(
+            DOMAIN, name, handler, schema=schema, supports_response=supports_response
+        )

@@ -1,2 +1,455 @@
-# Tax-Report
-Eine Custom Integration, die Arbeitszeit erfasst, den Arbeitsort erkennt (Homeoffice, Büro, Dienstreise) und daraus eine Steuerübersicht erstellt. Dazu gehören Homeoffice-Pauschale, Entfernungspauschale und der Vergleich 0,03 % gegenüber 0,002 % beim Dienstwagen.
+# Tax-Report – Arbeitszeit & Steuer für Home Assistant
+
+[![Validate](https://github.com/thismado/Tax-Report/actions/workflows/validate.yml/badge.svg)](https://github.com/thismado/Tax-Report/actions/workflows/validate.yml)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+
+Eine Custom Integration, die Arbeitszeit erfasst, den Arbeitsort erkennt
+(Homeoffice, Büro, Dienstreise) und daraus eine Steuerübersicht
+erstellt. Dazu gehören Homeoffice-Pauschale, Entfernungspauschale und der
+Vergleich 0,03 % gegenüber 0,002 % beim Dienstwagen. Sie ersetzt einen
+iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
+
+> **Wichtig**
+> - Die Auswertung ist eine **Hilfe für die Steuererklärung und keine Steuerberatung**.
+>   Prüfe die Werte vor der Abgabe.
+> - Die Integration ist **kein Fahrtenbuch**. Sie zählt nur Bürotage, an denen
+>   der Dienstwagen genutzt wurde. Ein ordnungsgemäßes Fahrtenbuch braucht mehr.
+> - Alle Daten bleiben lokal in Home Assistant.
+
+## Inhalt
+
+- [Funktionen](#funktionen)
+- [Voraussetzungen](#voraussetzungen)
+- [Installation](#installation)
+- [Einrichtung](#einrichtung)
+- [Entitäten](#entitäten)
+- [Erkennung und Vorschläge](#erkennung-und-vorschläge)
+- [Benachrichtigungen](#benachrichtigungen)
+- [Apple Home](#apple-home)
+- [Dashboard](#dashboard)
+- [Arbeitszeit, Pausen und Saldo](#arbeitszeit-pausen-und-saldo)
+- [Tagestyp, Feiertage und Abwesenheit](#tagestyp-feiertage-und-abwesenheit)
+- [Steuer](#steuer)
+- [Services](#services)
+- [Export und Import](#export-und-import)
+- [Datenhaltung](#datenhaltung)
+- [Entwicklung](#entwicklung)
+
+## Funktionen
+
+- **Stempeln** per Dashboard, Schalter, Apple Home, Service oder
+  Benachrichtigung. Mehrere Sitzungen je Tag; Sitzungen über Mitternacht
+  werden am Tageswechsel geteilt.
+- **Erkennung** von Homeoffice (Laptop im Heimnetz), Büro (Zone) und
+  Dienstreise (Kalender-Stichwort oder Entfernung). Erkennung stempelt nicht
+  heimlich: Sie schickt einen **Vorschlag**, den du bestätigst, verschiebst oder
+  ignorierst.
+- **Ortswechsel**: Die laufende Sitzung endet beim letzten Ereignis am alten
+  Ort (z. B. Laptop offline). Die Lücke bis zum neuen Ort zählt als Pause.
+- **Pausenabzug** nach Arbeitszeitgesetz (über 6 h: 30 min, über 9 h: 45 min).
+  Erfasste Pausen werden auf die volle Pause aufgerundet.
+- **Tagessoll** (Standard 8 h), „Soll erreicht um“ und **Gleitzeitsaldo** für
+  Woche, Monat und Jahr.
+- **Arbeitstage** aus Wochentagen, dem Kalender der Integration „Feiertag“,
+  Abwesenheitskalendern (Urlaub, Krank, Frei) und optional einem
+  Workday-Sensor.
+- **Dienstwagen**: Ankunft und Abfahrt am Büro (Tracker des Fahrzeugs),
+  Kilometerstand, Rad-Tage per Klick ausnehmen.
+- **Steuer** für das laufende Jahr und das Vorjahr als feste Sensoren.
+- **Tagesabschluss** um 23:55 Uhr mit Protokolleintrag. Spätere Korrekturen
+  schließen den Tag neu ab (Revisionen).
+- **Export** als CSV (Numbers/Excel) und **Import** der CSV-Dateien des alten
+  YAML-Pakets.
+- Append-only-Journal: Korrekturen überschreiben nichts, das Original bleibt
+  nachvollziehbar.
+
+## Voraussetzungen
+
+| Was | Wofür | Pflicht |
+| --- | --- | --- |
+| Home Assistant **2026.10** oder neuer | | ja |
+| Eine **Person** und eine **Zone für das Büro** | Büro-Erkennung, Anwesenheit | ja |
+| **Companion-App** (iOS) mit `notify.mobile_app_…` | Vorschläge mit Buttons | empfohlen |
+| Integration **„Feiertag“** (Holiday) | Feiertage als Kalender | empfohlen |
+| `device_tracker` oder `binary_sensor` des **Firmenlaptops** | Homeoffice-Erkennung | optional |
+| Tracker und Kilometerstand des **Dienstwagens** (z. B. Skoda-Integration) | Ankunft am Büro, Kilometer | optional |
+| Kalender mit Urlaub/Krank, Kalender mit Dienstreisen | Tagestyp, Dienstreise | optional |
+| **HomeKit Bridge** | Stempeln aus Apple Home | optional |
+
+## Installation
+
+### HACS (benutzerdefiniertes Repository)
+
+1. HACS öffnen → ⋮ → **Benutzerdefinierte Repositories**.
+2. Repository `https://github.com/thismado/Tax-Report`, Typ **Integration**,
+   hinzufügen.
+3. „Arbeitszeit & Steuer“ suchen, herunterladen, Home Assistant neu starten.
+
+Oder direkt per Link:
+[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=thismado&repository=Tax-Report&category=integration)
+
+HACS installiert das neueste Release oder, solange es keines gibt, den Stand
+von `main`.
+
+### Manuell
+
+Das [Repository](https://github.com/thismado/Tax-Report) herunterladen und den
+Ordner `custom_components/arbeitszeit_steuer` nach
+`/config/custom_components/` kopieren und Home Assistant neu starten.
+
+## Einrichtung
+
+**Einstellungen → Geräte & Dienste → Integration hinzufügen → „Arbeitszeit &
+Steuer“.** Der Assistent hat drei Schritte:
+
+1. **Person & Arbeitsorte**: Person, Büro-Zone, Entfernung Wohnung – erste
+   Tätigkeitsstätte (volle Kilometer, kürzeste Straßenverbindung).
+2. **Benachrichtigungen**: Notify-Dienst der Companion-App, Uhrzeit für
+   „Vergessen?“, Stunden bis eine Sitzung als vergessen gilt, Erinnerung an
+   unbeantwortete Vorschläge, Abendfrage.
+3. **Arbeitstag & Abwesenheit**: Arbeitstage, Feiertagskalender,
+   Abwesenheitskalender mit Stichworten, optional Workday-Sensor.
+
+Alles Weitere steht unter **Konfigurieren** (Optionen):
+
+| Menüpunkt | Inhalt |
+| --- | --- |
+| Allgemein & Benachrichtigungen | wie oben, plus Pfad des Dashboards für die Links |
+| Arbeitstag & Abwesenheit | wie oben |
+| Arbeitszeit & Pausen | Tagessoll, Pausenstufen, Aufrunden; zeigt die Anwesenheitszeit inkl. Pause |
+| Erkennung Homeoffice (Laptop) | Laptop-Entität mit Live-Prüfung, Verzögerung online/offline |
+| Erkennung Büro (Zone) | Büro-Zone, Vorschläge an/aus |
+| Erkennung Dienstreise | Kalender und Stichwort, Entfernungsregel, Dienstwagen-Tracker |
+| Aktionen je Ort | Lichter, Schalter, Szenen, Skripte bei Start und Ende je Ort |
+| Dienstwagen | Kilometerstand-Sensor, Bruttolistenpreis, E-Auto-Faktor |
+| Steuerparameter je Jahr | Sätze eines Jahres überschreiben (z. B. Monate mit Dienstwagen) |
+
+Nichts wird anhand von Entity-IDs geraten: Was nicht ausgewählt ist, wird
+nicht genutzt.
+
+## Entitäten
+
+Die Integration legt drei Geräte an. Die IDs gelten für eine deutsche
+Installation; bei Englisch heißen sie z. B. `sensor.working_time_today`.
+
+**Gerät „Arbeitszeit“**
+
+| Entität | Bedeutung |
+| --- | --- |
+| `switch.arbeitszeit_arbeit_aktiv` | Ein = eingestempelt (am gewählten Ort), Aus = ausstempeln |
+| `select.arbeitszeit_arbeitsort` | Ort der laufenden bzw. nächsten Sitzung; Wechsel startet eine neue Sitzung |
+| `select.arbeitszeit_tagestyp_heute` | Automatisch, Homeoffice, Büro, Dienstreise, Urlaub, Krank, Frei |
+| `switch.arbeitszeit_stempel_homeoffice` / `_buro` / `_dienstreise` | Für Apple Home: Ein = Start, Aus = Ende, mit Rückmeldung |
+| `sensor.arbeitszeit_heute` | Netto heute (h). Attribute: Sitzungen mit IDs, Brutto, Pausen, Dienstwagen-Ankunft/-Abfahrt |
+| `sensor.arbeitszeit_woche` / `_monat` / `_jahr` | Netto des Zeitraums (h) |
+| `sensor.arbeitszeit_saldo_woche` / `_monat` / `_jahr` | Gleitzeitsaldo bis gestern (h) |
+| `sensor.arbeitszeit_aktuelle_sitzung` | Start der laufenden Sitzung |
+| `sensor.arbeitszeit_soll_erreicht_um` | Uhrzeit, zu der das Tagessoll inkl. Pause erreicht ist |
+| `sensor.arbeitszeit_offene_vorschlage` | Anzahl offener Vorschläge; Attribut `vorschlaege` |
+| `binary_sensor.arbeitszeit_heute_arbeitstag` | Heute Arbeitstag; Attribute Grund, Feiertag, Abwesenheit |
+| `binary_sensor.arbeitszeit_ausstempeln_vergessen` | Sitzung läuft zu lange |
+
+**Geräte „Steuer laufendes Jahr“ und „Steuer Vorjahr“** (je 12 Sensoren,
+`sensor.steuer_laufendes_jahr_…` bzw. `sensor.steuer_vorjahr_…`):
+Homeoffice-Tage, Bürotage, Bürotage mit Dienstwagen, Dienstreisetage,
+Urlaubstage, Krankheitstage, Homeoffice-Pauschale, Entfernungspauschale,
+geldwerter Vorteil 0,03 % und 0,002 %, Differenz zugunsten Einzelbewertung,
+verbleibende Fahrten bis 180.
+
+## Erkennung und Vorschläge
+
+Ein Vorschlag erscheint nur an einem **Arbeitstag**, also nicht am
+Wochenende, an Feiertagen, im Urlaub oder bei Krankheit.
+
+### Homeoffice: Laptop im Heimnetz
+
+- Laptop **online** (Standard: 2 min stabil) und du bist zu Hause →
+  „Homeoffice ab 08:12?“.
+- Laptop **offline** (Standard: 10 min stabil) während einer
+  Homeoffice-Sitzung → „Pause oder Feierabend?“ mit der Offline-Zeit als Ende.
+  - **Pause**: Die Sitzung endet. Kommt der Laptop zurück, fragt Home
+    Assistant wieder.
+  - **Feierabend**: Die Sitzung endet. Dieser Melder schlägt heute keinen
+    Start mehr vor.
+
+**Firmenlaptops sind schwer zu erkennen.** Bitte vor dem Einrichten prüfen:
+
+- Viele Firmenlaptops **antworten nicht auf Ping** (Firewall). Ein
+  Ping-`binary_sensor` bleibt dann dauerhaft „aus“.
+- WLAN mit **privater/zufälliger MAC-Adresse** ändert die Adresse je Netz oder
+  regelmäßig. Ein Router-Tracker (z. B. FRITZ!Box, UniFi) erkennt das Gerät
+  dann als neu. Abhilfe: im WLAN-Profil des Heimnetzes die feste
+  Hardware-Adresse erlauben (falls die IT das zulässt), LAN-Kabel oder
+  Dockingstation mit fester MAC nutzen.
+- **Standby** und **VPN** können „offline“ melden, obwohl du arbeitest. Die
+  Offline-Verzögerung fängt kurze Aussetzer ab.
+- Die Live-Prüfung im Optionsdialog zeigt den aktuellen Zustand der
+  gewählten Entität. Klapp den Laptop auf und zu und beobachte, ob sie
+  zuverlässig wechselt.
+
+### Büro: Zone
+
+- Betreten der Büro-Zone → „Büro ab 07:58?“. Läuft noch eine
+  Homeoffice-Sitzung, heißt der Vorschlag „Wechsel zu Büro ab …?“. Die alte
+  Sitzung endet beim letzten Ereignis dort (z. B. Laptop offline um 07:20),
+  die Fahrzeit zählt als Pause.
+- Verlassen der Büro-Zone → „Feierabend um 16:45?“, auch mit dem Button
+  „Pause“ (z. B. Mittag außer Haus).
+
+### Dienstreise
+
+- **Kalender-Stichwort** (Standard „Dienstreise“): Hat der Tag einen solchen
+  Termin und du verlässt die Home-Zone, wird **direkt gestempelt**. Du bekommst
+  eine Info mit dem Termin. Bei der Rückkehr kommt „Dienstreise beendet um
+  …?“.
+- **Entfernungsregel** (optional): Entfernst du dich an einem Arbeitstag
+  weiter als eingestellt (Standard 30 km) von zu Hause, wird ab dem Verlassen
+  der Home-Zone eine Dienstreise gestempelt. Auch hier kommt eine Info. Die
+  Position kommt von der Person oder vom Dienstwagen.
+
+### Dienstwagen
+
+Fährt der Wagen in die Büro-Zone oder heraus, speichert die Integration
+**Ankunft** und **Abfahrt** mit Kilometerstand. Das zeigt sie im Dashboard
+und in Rückmeldungen und nutzt es für die 0,002-%-Zählung.
+
+Ob der Dienstwagen an einem Bürotag genutzt wurde, wird so entschieden:
+
+1. Manuelle Angabe (`set_tagestyp` mit `dienstwagen_genutzt`, Button „Ohne
+   Dienstwagen (Rad)“).
+2. Ankunft des Wagens am Büro.
+3. Kilometerstand des Tages mindestens so groß wie die Entfernung.
+4. Sonst: ja.
+
+### Vergessen und Abendfrage
+
+- Läuft eine Sitzung länger als eingestellt (Standard 10 h) oder bist du zur
+  „Vergessen?“-Uhrzeit (Standard 20:00) noch eingestempelt, kommt „Noch
+  eingestempelt seit 07:10“. Die Buttons sind „Feierabend um …“ (letztes
+  erkanntes Ereignis, z. B. Laptop offline), „Andere Zeit …“, „Jetzt beenden“
+  und „Ignorieren“. Liegt schon ein Stopp-Vorschlag für die Sitzung vor,
+  entfällt diese Frage.
+- Die **Abendfrage** (Standard 21:00) fasst den Tag zusammen: „Heute: Büro,
+  7,8 h – stimmt das?“ mit den Sitzungen. Die Buttons sind „Stimmt“, „Zeiten
+  korrigieren …“ und an Bürotagen mit Dienstwagen „Ohne Dienstwagen (Rad)“.
+
+## Benachrichtigungen
+
+Vorschläge kommen als Benachrichtigung der Companion-App. Die Buttons sind:
+
+| Button | Wirkung |
+| --- | --- |
+| Bestätigen (08:12) | Stempelt mit der vorgeschlagenen Zeit |
+| −15 min / +15 min | Verschiebt die Zeit; die Benachrichtigung wird aktualisiert |
+| Andere Zeit … | Freitext: `8:05`, `08.05`, `0805`, `805`, `8` (optional „Uhr“) |
+| Anderer Ort | Gleiche Zeit, anderer Arbeitsort |
+| Pause / Feierabend | Bei Stopp-Vorschlägen (Laptop: beide, Büro-Zone: Pause) |
+| Stimmt | Abendfrage: Tag bestätigt |
+| Zeiten korrigieren … | Abendfrage: `8:00-12:00, 12:30-16:45` ersetzt die Sitzungen des Tages |
+| Ohne Dienstwagen (Rad) | Abendfrage an Bürotagen: zählt nicht für die 180 Fahrten |
+| Ignorieren | Verwirft den Vorschlag. Bei Start-Vorschlägen schlägt dieser Melder heute keinen Start mehr vor |
+
+- **Buttons nur zu Hause**: Ein Button-Druck muss Home Assistant erreichen.
+  Ist Home Assistant nur im Heimnetz erreichbar, scheitern Antworten von
+  unterwegs. Deshalb kommen Vorschläge unterwegs **ohne Buttons**, mit dem
+  Hinweis „zu Hause kommt die Frage mit Buttons erneut“. Beim Heimkommen
+  werden offene Vorschläge mit Buttons erneut geschickt. Unterwegs kannst du
+  im Dashboard antworten, falls es erreichbar ist.
+- **Ungültige Eingaben** (z. B. `8:75`) führen zu einer neuen Benachrichtigung
+  mit Fehlerhinweis. Der Vorschlag bleibt erhalten.
+- **Erinnerung**: Unbeantwortete Vorschläge kommen nach 30 min einmal wieder
+  (einstellbar, 0 = aus).
+- **Unbestätigt**: Was um Mitternacht noch offen ist, verfällt und wird im
+  Tagesabschluss als „unbestätigte Vorschläge“ gezählt.
+- Jede Benachrichtigung verlinkt auf das Dashboard (Option „Pfad des
+  Dashboards“, Standard `/dashboard-arbeitszeit/0`).
+
+## Apple Home
+
+Die drei Schalter **„Stempel Homeoffice / Büro / Dienstreise“** sind für
+Apple Home gedacht. Einschalten stempelt **direkt** ein, Ausschalten stempelt
+aus. Danach kommt eine **Rückmeldung** per Benachrichtigung mit Link zum
+Dashboard. Beim Büro steht dort auch die **Ankunfts- bzw. Abfahrtszeit des
+Dienstwagens**. So siehst du gleich, ob du die Zeit nachträglich anpassen
+solltest.
+
+Einrichtung:
+
+1. **HomeKit Bridge** einrichten (Einstellungen → Geräte & Dienste → HomeKit
+   Bridge) und die drei Schalter `switch.arbeitszeit_stempel_…` freigeben.
+   Am besten eine eigene Bridge im Modus „Bridge“ nur mit diesen Schaltern.
+2. In der Home-App unter **Automation** eine Automation anlegen, z. B. „Wenn
+   ich am Büro ankomme → Stempel Büro einschalten“ und „Wenn ich das Büro
+   verlasse → Stempel Büro ausschalten“.
+3. Ortsbasierte Automationen brauchen eine **Steuerzentrale** (HomePod oder
+   Apple TV).
+
+Apple Home und die Zonen-Erkennung können parallel laufen. Startet Apple Home
+die Sitzung, wird der passende offene Vorschlag hinfällig.
+
+## Dashboard
+
+Ein Dashboard nur mit Standardkarten liegt unter
+[`examples/lovelace/arbeitszeit.yaml`](examples/lovelace/arbeitszeit.yaml):
+
+- **Heute**: Arbeit an/aus, Ort, Netto, „Soll erreicht um“, Saldo, Sitzungen,
+  Dienstwagen-Ankunft, offene Vorschläge mit Antwort-Buttons, Stempeln und
+  Korrekturen.
+- **Saldo**: Woche, Monat, Jahr, Verlauf.
+- **Steuer**: laufendes Jahr und Vorjahr. Eine Anzeige für die 180 Fahrten
+  zeigt grün unter 150, gelb von 150 bis 179 und rot ab 180.
+
+Anlegen: Einstellungen → Dashboards → Dashboard hinzufügen → „Neues Dashboard
+von Grund auf“, URL `dashboard-arbeitszeit`, dann im Rohkonfigurationseditor
+die Datei einfügen.
+
+Für Korrekturen ohne Entwicklerwerkzeuge gibt es Skripte mit Formularen
+(Sitzung nachtragen, Pause nachtragen, Tagestyp setzen, Export) unter
+[`examples/scripts/arbeitszeit.yaml`](examples/scripts/arbeitszeit.yaml).
+
+## Arbeitszeit, Pausen und Saldo
+
+- **Brutto**: Summe der Sitzungen.
+- **Pause**: Lücken zwischen Sitzungen und nachgetragene Pausen. Die Lücke
+  beim Ortswechsel zählt mit.
+- **Pausenabzug**: Ist die Arbeitszeit über 6 h, gelten 30 min, über 9 h
+  45 min. Ist weniger Pause erfasst, wird auf die volle Pause aufgerundet
+  (abschaltbar). Beispiel: 9:20 h Brutto mit 20 min Pause → 45 min Abzug.
+- **Netto** = Brutto − Pausenabzug.
+- **Soll**: Tagessoll an geplanten Arbeitstagen. Urlaub und Krankheit sind
+  neutral (Soll 0). Ein als **„Frei“** markierter Arbeitstag behält das Soll
+  und **verringert den Saldo** (Gleitzeittag).
+- **Saldo** Woche, Monat und Jahr zählt die abgeschlossenen Tage **bis
+  gestern**. Der laufende Tag zählt erst nach dem Abschluss um 23:55.
+- **Soll erreicht um**: Wann Soll plus nötige Pause erreicht sind. Die
+  bisherigen Sitzungen werden angerechnet, Lücken zählen als Pause.
+
+## Tagestyp, Feiertage und Abwesenheit
+
+Ohne manuelle Wahl ergibt sich der Tagestyp aus den Sitzungen. Es gilt
+**Büro vor Dienstreise vor Homeoffice**: Eine Büro-Sitzung macht den Tag zum
+Bürotag. Ohne Sitzungen ist der Tag „Frei“.
+
+- **Feiertage** kommen aus dem gewählten Kalender der Integration „Feiertag“.
+  Jeder Eintrag dort macht den Tag frei.
+- **Abwesenheitskalender** setzen per Stichwort Urlaub, Krank oder Frei. Das
+  Stichwort trifft am **Wortanfang**: „Urlaub“ erkennt „Urlaub“ und
+  „Urlaubstag“, aber nicht „Sonderurlaub“. Mehrere Stichworte trennst du mit
+  Komma.
+- Eine **manuelle Wahl** (Select „Tagestyp heute“, Service `set_tagestyp`)
+  geht immer vor. „Automatisch“ hebt sie auf.
+- Wird an einem Urlaubs-, Krank- oder freien Tag gearbeitet, zählt der Tag
+  als Arbeitstag. Es kommt ein Hinweis, der Originaltyp bleibt im Attribut
+  `ueberschriebener_tagestyp` sichtbar.
+
+## Steuer
+
+Grundlage sind die Bürotage, Homeoffice-Tage und Fahrten des Jahres. Die
+Sätze stehen zentral in `tax_params.py` (2025, 2026; spätere Jahre übernehmen
+die letzten Werte). In den Optionen lassen sie sich je Jahr überschreiben.
+
+| Position | Berechnung (Standard 2026) |
+| --- | --- |
+| Homeoffice-Pauschale | 6 € je Homeoffice-Tag, höchstens 210 Tage |
+| Entfernungspauschale | Bürotage × Entfernung × 0,38 € (2025: 0,30 € bis km 20, 0,38 € ab km 21) |
+| Geldwerter Vorteil 0,03 % | Listenpreis × Faktor × 0,03 % × km × Monate (bis heute und hochgerechnet) |
+| Geldwerter Vorteil 0,002 % | Listenpreis × Faktor × 0,002 % × km × Fahrten, höchstens 180 Fahrten |
+| Differenz | 0,03 % minus 0,002 %; positiv = Einzelbewertung günstiger |
+
+- Der Bruttolistenpreis wird auf volle 100 € abgerundet.
+- Der **E-Auto-Faktor** ist 1 (Verbrenner), 0,5 oder 0,25. Er hängt von
+  Antrieb, Preisgrenze und Zulassungsjahr ab; prüfe ihn selbst.
+- **Monate mit Dienstwagen** (Steuerparameter je Jahr) für Jahre, in denen der
+  Wagen nicht das ganze Jahr da war.
+- Die Einzelbewertung muss beim Arbeitgeber bzw. in der Steuererklärung
+  beantragt und belegt werden. Ob sie sich lohnt, entscheidet erst das ganze
+  Jahr.
+
+## Services
+
+Alle Services stehen unter **Entwicklerwerkzeuge → Aktionen** und haben
+deutsche Felder. Zeiten akzeptieren dieselben Formate wie die
+Benachrichtigungen.
+
+| Service | Zweck | Beispiel |
+| --- | --- | --- |
+| `arbeitszeit_steuer.start` | Einstempeln (beendet eine Sitzung an anderem Ort) | `ort: office`, `zeitpunkt: "7:55"` |
+| `arbeitszeit_steuer.stop` | Ausstempeln | `zeitpunkt: "16:30"` |
+| `arbeitszeit_steuer.set_tagestyp` | Tagestyp, auch rückwirkend; Rad statt Dienstwagen | `datum: 2026-03-02`, `typ: vacation` / `dienstwagen_genutzt: nein` |
+| `arbeitszeit_steuer.correct_session` | Sitzung nachtragen, ändern (`sitzung_id`) oder löschen (`loeschen: true`) | `datum`, `start`, `ende`, `ort`, `begruendung` |
+| `arbeitszeit_steuer.add_pause` | Pause als Zeitraum oder Dauer | `start: "12:00"`, `ende: "12:40"` oder `dauer: 30` |
+| `arbeitszeit_steuer.respond_suggestion` | Vorschlag beantworten (ohne ID: neuester) | `antwort: confirm` |
+| `arbeitszeit_steuer.export` | CSV-Export | `von: 2026-01-01`, `bis: 2026-12-31` |
+| `arbeitszeit_steuer.import_csv` | Altdaten aus dem YAML-Paket | `datei: sitzungen.csv` |
+
+Mögliche Antworten für `respond_suggestion`: `confirm`, `minus_15`,
+`plus_15`, `pause`, `finished`, `stop_now`, `no_car`, `ignore`, `homeoffice`,
+`office`, `business_trip`.
+
+Beispiel-Automation, die beim Verlassen des Hauses nach 18 Uhr ausstempelt:
+
+```yaml
+automation:
+  - alias: Ausstempeln beim Verlassen nach 18 Uhr
+    triggers:
+      - trigger: state
+        entity_id: person.ich
+        from: home
+    conditions:
+      - condition: time
+        after: "18:00:00"
+      - condition: state
+        entity_id: switch.arbeitszeit_arbeit_aktiv
+        state: "on"
+    actions:
+      - action: arbeitszeit_steuer.stop
+```
+
+## Export und Import
+
+**Export** (`export`) schreibt nach `/config/arbeitszeit_steuer/export/`:
+
+- `sitzungen_<von>_<bis>.csv`: `Datum;Start;Ende;Minuten;Ort;Quelle;Quelle Ende;Notiz;ID`.
+  Die ersten fünf Spalten entsprechen dem alten YAML-Paket.
+- `tage_<von>_<bis>.csv`: Tagestyp, Brutto, Pausen, Netto, Soll, Saldo,
+  Dienstwagen, Kilometer, Feiertag, unbestätigte Vorschläge, Revision.
+- `steuer_<jahr>.csv`: Steuerübersicht mit Hinweis.
+
+Format: Semikolon, Dezimalkomma, UTF-8 mit BOM. Numbers und Excel öffnen die
+Dateien direkt.
+
+**Import** (`import_csv`) liest die CSV-Dateien des YAML-Pakets aus
+`/config/arbeitszeit_steuer/import/`. Das Format wird erkannt:
+
+- Sitzungen `Datum;Start;Ende;Minuten;Ort`. Ist das Ende vor dem Start,
+  begann die Sitzung am Vortag.
+- Tage `Datum;Tagestyp;Stunden;Kilometerstand`. „Frei“ war der Standard des
+  alten Pakets und wird nicht übernommen.
+
+Der Import ist wiederholbar: Vorhandenes wird übersprungen, Überschneidungen
+werden gemeldet. Ein absoluter Pfad funktioniert nur, wenn er unter
+`allowlist_external_dirs` erlaubt ist.
+
+## Datenhaltung
+
+- `/.storage/arbeitszeit_steuer.journal_<jahr>`: Journal je Jahr
+  (append-only). Korrekturen sind neue Einträge mit Verweis auf das
+  Original.
+- `/.storage/arbeitszeit_steuer.state`: laufende Sitzung, offene Vorschläge,
+  letzter abgeschlossener Tag.
+- **Tagesabschluss** um 23:55 Uhr. War Home Assistant aus, werden fehlende
+  Tage beim Start nachgeholt. Eine Sitzung über Mitternacht wird geteilt.
+- Die Dateien sind Teil der normalen Home-Assistant-Sicherung.
+
+## Entwicklung
+
+```bash
+python3.14 -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt ruff
+ruff check . && ruff format --check .
+pytest
+```
+
+Die Tests nutzen `pytest-homeassistant-custom-component`. Sie decken Logik,
+Speicher, Services, Config Flow, Entitäten, Erkennung, Benachrichtigungen,
+Export, Import und die Beispiele ab.
