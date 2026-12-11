@@ -492,6 +492,9 @@
       "target_reached": {
         "name": "Soll erreicht um"
       },
+      "summary": {
+        "name": "Kurzstatus"
+      },
       "home_office_days": {
         "name": "Homeoffice-Tage",
         "unit_of_measurement": "Tage"
@@ -549,6 +552,10 @@
         "zeitpunkt": {
           "name": "Zeitpunkt",
           "description": "Uhrzeit (heute) wie 8:05 oder Datum und Uhrzeit. Leer = jetzt."
+        },
+        "rueckmeldung": {
+          "name": "Rückmeldung",
+          "description": "Bestätigung als Benachrichtigung aufs Handy, z. B. für Skripte auf der Watch."
         }
       }
     },
@@ -559,6 +566,10 @@
         "zeitpunkt": {
           "name": "Zeitpunkt",
           "description": "Uhrzeit (heute) oder Datum und Uhrzeit. Leer = jetzt."
+        },
+        "rueckmeldung": {
+          "name": "Rückmeldung",
+          "description": "Bestätigung als Benachrichtigung aufs Handy. Läuft keine Sitzung, kommt „Nicht eingestempelt“ statt eines Fehlers."
         }
       }
     },
@@ -715,6 +726,26 @@
           "description": "Nichts anlegen, nur die Konfiguration zum Einfügen in ein eigenes Dashboard zurückgeben."
         }
       }
+    },
+    "status": {
+      "name": "Status",
+      "description": "Heutige Arbeitszeit, Ort und „Soll erreicht um“ als Antwort und als Benachrichtigung, z. B. für Siri oder die Watch.",
+      "fields": {
+        "benachrichtigen": {
+          "name": "Benachrichtigen",
+          "description": "Den Status auch aufs Handy schicken (eingestellter Dienst der Companion-App)."
+        }
+      }
+    },
+    "create_scripts": {
+      "name": "Skripte für die Companion-App anlegen",
+      "description": "Legt fünf Skripte an (Homeoffice, Büro, Dienstreise, Feierabend, Status) für Widgets, Watch, CarPlay und Siri. Vorhandene Skripte bleiben unverändert.",
+      "fields": {
+        "nur_konfiguration": {
+          "name": "Nur Konfiguration",
+          "description": "Nichts anlegen, nur die Skripte zum Kopieren zurückgeben."
+        }
+      }
     }
   },
   "exceptions": {
@@ -795,6 +826,15 @@
     },
     "dashboard_failed": {
       "message": "Das Dashboard konnte nicht angelegt werden: {error}"
+    },
+    "scripts_not_loaded": {
+      "message": "Die Skript-Integration von Home Assistant ist nicht geladen (z. B. im Wiederherstellungsmodus). Mit „Nur Konfiguration“ gibt es die Skripte zum Kopieren."
+    },
+    "scripts_file_unreadable": {
+      "message": "Die Datei scripts.yaml konnte nicht gelesen werden: {error}. Mit „Nur Konfiguration“ gibt es die Skripte zum Kopieren."
+    },
+    "scripts_not_included": {
+      "message": "Die Skripte stehen jetzt in scripts.yaml, werden aber nicht geladen ({error}). Steht „script: !include scripts.yaml“ in der configuration.yaml?"
     }
   },
   "issues": {

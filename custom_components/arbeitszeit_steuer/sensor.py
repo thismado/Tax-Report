@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .companion import UNRECORDED, status_info
 from .const import LOCATION_LABELS
 from .coordinator import (
     ArbeitszeitConfigEntry,
@@ -244,6 +245,35 @@ class OpenSuggestionsSensor(WorkSensor):
         }
 
 
+class SummarySensor(ArbeitszeitEntity, SensorEntity):
+    """Short status for Companion app widgets, watch and Siri ("Kurzstatus").
+
+    The attribute ``kurzstatus: true`` finds the sensor in templates whatever
+    its entity ID (see docs/companion-app.md).
+    """
+
+    _unrecorded_attributes = UNRECORDED
+
+    def __init__(self, coordinator: ArbeitszeitCoordinator) -> None:
+        """Initialise."""
+        super().__init__(coordinator, DEVICE_WORK, "summary")
+
+    def _info(self) -> dict[str, Any]:
+        return status_info(self.coordinator.data, self.hass.config.language)
+
+    @property
+    def native_value(self) -> str:
+        """Short text, e.g. "Büro · 7:45"."""
+        return self._info()["kurz"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Values and lines for widgets."""
+        info = self._info()
+        del info["kurz"]
+        return {"kurzstatus": True, **info}
+
+
 # ---------------------------------------------------------------------------
 # Tax devices
 # ---------------------------------------------------------------------------
@@ -394,6 +424,7 @@ async def async_setup_entry(
         (OpenSuggestionsSensor if d.key == "open_suggestions" else WorkSensor)(coordinator, d)
         for d in WORK_SENSORS
     ]
+    entities.append(SummarySensor(coordinator))
     for device in (DEVICE_TAX_CURRENT, DEVICE_TAX_PREVIOUS):
         entities.extend(TaxSensor(coordinator, device, d) for d in TAX_SENSORS)
     async_add_entities(entities)

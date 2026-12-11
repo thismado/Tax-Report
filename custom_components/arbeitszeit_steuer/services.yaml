@@ -14,6 +14,10 @@ start:
       example: "08:05"
       selector:
         text:
+    rueckmeldung:
+      default: false
+      selector:
+        boolean:
 
 stop:
   fields:
@@ -21,6 +25,10 @@ stop:
       example: "16:45"
       selector:
         text:
+    rueckmeldung:
+      default: false
+      selector:
+        boolean:
 
 set_tagestyp:
   fields:
@@ -187,6 +195,20 @@ create_dashboard:
       example: Arbeitszeit
       selector:
         text:
+    nur_konfiguration:
+      default: false
+      selector:
+        boolean:
+
+status:
+  fields:
+    benachrichtigen:
+      default: true
+      selector:
+        boolean:
+
+create_scripts:
+  fields:
     nur_konfiguration:
       default: false
       selector:

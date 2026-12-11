@@ -121,6 +121,8 @@ UNCONFIRMED_HINT: Final = (
     "Noch offen. Bleibt es bis abends offen, wird es als „unbestätigt“ protokolliert."
 )
 AWAY_HINT: Final = "Antworten im Dashboard; zu Hause kommt die Frage mit Buttons erneut."
+# How a direct stamp was made (feedback notification)
+_VIA: Final = {Source.APPLE_HOME: "Per Apple Home", Source.SERVICE: "Per Skript"}
 
 
 def clock(value: datetime | None) -> str:
@@ -945,26 +947,35 @@ class SuggestionAssistant:
     # ------------------------------------------------------------------
     # Feedback for direct stamps
     # ------------------------------------------------------------------
-    async def async_stamp_feedback(self, event: str, location: Location) -> None:
-        """Info after an Apple Home stamp (with the company car times)."""
+    async def async_stamp_feedback(
+        self,
+        event: str,
+        location: Location,
+        source: Source = Source.APPLE_HOME,
+        at: datetime | None = None,
+    ) -> None:
+        """Info after a direct stamp (Apple Home switch or script, with car times).
+
+        ``at`` is the stop time (default: now). A session that started and
+        stopped within the same minute leaves no journal entry to read it from.
+        """
         data = self.coordinator.data
         loc = LOCATION_LABELS[location]
         car = self.coordinator.settings.get(CONF_CAR_TRACKER)
         today = self._today()
         ledger = self.coordinator.ledger
+        via = _VIA.get(source, _VIA[Source.SERVICE])
         if event == "start":
             session = self.coordinator.open_session
             title = f"{loc} ab {clock(session.start if session else None)} gestempelt"
-            message = "Per Apple Home."
+            message = f"{via}."
             if location == Location.OFFICE and car:
                 message += " " + self._car_arrival_text()
         else:
             summary = data.today
-            spans = [s for s in summary.sessions if s.location == location]
-            last = spans[-1] if spans else None
-            title = f"Feierabend {clock(last.end if last else None)} gestempelt"
+            title = f"Feierabend {clock(at or dt_util.now())} gestempelt"
             hours = format_hours_de(summary.net_minutes)
-            message = f"Per Apple Home · heute {hours}."
+            message = f"{via} · heute {hours}."
             if location == Location.OFFICE and car:
                 arrival, departure = ledger.car_arrival(today), ledger.car_departure(today)
                 if arrival and departure:
@@ -972,6 +983,24 @@ class SuggestionAssistant:
                 elif arrival:
                     message += f" Dienstwagen angekommen um {clock(arrival)}."
         await self.async_info(title, f"{message} Anpassen im Dashboard.", tag="arbz_stamp")
+
+    async def async_not_running_feedback(self) -> None:
+        """Answer to "Feierabend" from a script when no session is running."""
+        hours = format_hours_de(self.coordinator.data.today.net_minutes)
+        await self.async_info(
+            "Nicht eingestempelt",
+            f"Es läuft keine Sitzung · heute {hours}. Anpassen im Dashboard.",
+            tag="arbz_stamp",
+        )
+
+    async def async_status_notification(self, info: dict[str, Any]) -> bool:
+        """Send today's status (``companion.status_info``); False without a notify service."""
+        if self._notify_target() is None:
+            return False
+        await self.async_info(
+            info["zeile_1"], f"{info['zeile_2']}\n{info['zeile_3']}", "arbz_status"
+        )
+        return True
 
 
 def _error(key: str, **placeholders: str) -> ServiceValidationError:
