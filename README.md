@@ -1,3 +1,5 @@
+<img src="custom_components/arbeitszeit_steuer/brand/icon.png" alt="" width="96" align="right">
+
 # Tax-Report – Arbeitszeit & Steuer für Home Assistant
 
 [![Validate](https://github.com/thismado/Tax-Report/actions/workflows/validate.yml/badge.svg)](https://github.com/thismado/Tax-Report/actions/workflows/validate.yml)
