@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
+from pathlib import Path
+
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -17,6 +21,7 @@ from custom_components.arbeitszeit_steuer.const import (
     CONF_WORKDAYS,
     Location,
 )
+from custom_components.arbeitszeit_steuer.settings_page import async_settings_payload
 
 from .conftest import SetupIntegration
 
@@ -309,3 +314,40 @@ async def test_preview(
     assert msg["result"]["break_minutes"] == 0
     assert entry.options.get(CONF_DAILY_TARGET_HOURS) is None
     assert entry.options.get(CONF_NOTIFY_SERVICE) is None
+
+
+FIXTURE = Path(__file__).parent / "frontend" / "settings.json"
+
+
+async def test_frontend_fixture(hass: HomeAssistant, setup_integration: SetupIntegration) -> None:
+    """The payload of the browser test is what the backend sends.
+
+    Regenerate with ``UPDATE_FIXTURES=1 pytest tests/test_settings_page.py``.
+    """
+    hass.states.async_set("person.anna", "home", {"friendly_name": "Anna"})
+    hass.states.async_set("zone.buero", "0", {"friendly_name": "Büro"})
+    hass.states.async_set("device_tracker.laptop", "home", {"friendly_name": "Firmenlaptop"})
+    hass.states.async_set("calendar.feiertage", "off", {"friendly_name": "Feiertage"})
+    hass.states.async_set("calendar.urlaub", "off", {"friendly_name": "Urlaub"})
+    hass.states.async_set("light.buero", "off", {"friendly_name": "Bürolampe"})
+    entry = await setup_integration(
+        person="person.anna",
+        laptop_entity="device_tracker.laptop",
+        notify_service="notify.mobile_app_iphone",
+        holiday_calendar="calendar.feiertage",
+        absence_calendars=["calendar.urlaub"],
+        keywords_vacation="Urlaub",
+        actions_homeoffice_start=["light.buero"],
+        tax_overrides={"2026": {"home_office_rate": 6.5}},
+    )
+    await entry.runtime_data.async_start(Location.OFFICE)
+    payload = {}
+    for language in ("de", "en"):
+        data = await async_settings_payload(hass, entry, language, True)
+        data["entry_id"] = "e1"
+        data["live"]["laptop"]["since"] = "2026-03-02T07:12:00+00:00"
+        data["live"]["notify_services"] = ["notify.mobile_app_iphone"]
+        payload[language] = data
+    if os.environ.get("UPDATE_FIXTURES"):
+        FIXTURE.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
+    assert json.loads(FIXTURE.read_text()) == payload

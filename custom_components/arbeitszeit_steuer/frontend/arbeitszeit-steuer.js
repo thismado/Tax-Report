@@ -108,6 +108,36 @@ const STRINGS = {
     disclaimer:
       "Hilfe für die Steuererklärung, keine Steuerberatung. Die Integration ist kein Fahrtenbuch.",
     missing: "Entität für {key} nicht gefunden oder deaktiviert.",
+    settings: "Einstellungen",
+    frequent: "Häufig",
+    on: "an",
+    off: "aus",
+    choose: "– auswählen –",
+    add_entity: "+ Entität hinzufügen",
+    read_only: "Nur Administratoren können Einstellungen ändern.",
+    options_hint:
+      "Dieselben Einstellungen gibt es auch unter Einstellungen → Geräte & Dienste → Arbeitszeit & Steuer → Konfigurieren.",
+    target_today: "Soll heute erreicht um {time}",
+    presence: "Anwesenheit mit Pause {time}",
+    break_incl: "inkl. {n} min Pause",
+    laptop_now: "Jetzt: „{state}“ seit {time}",
+    zone_missing: "Zone nicht gefunden.",
+    in_zone: "Die Person ist gerade in der Zone.",
+    not_in_zone: "Die Person ist gerade nicht in der Zone („{state}“).",
+    calendar_found: "Kalender gefunden.",
+    calendar_missing: "Kalender nicht gefunden.",
+    test_send: "Test senden",
+    test_sent: "Testnachricht an {service} gesendet.",
+    no_notify_service: "Erst einen Dienst der Companion-App eintragen.",
+    open_dashboard: "Dashboard öffnen",
+    tax_years: "Steuerjahre",
+    custom: "angepasst",
+    default: "Standard",
+    default_value: "Standard: {value}",
+    reset_default: "Auf Standard zurücksetzen",
+    add_year: "Jahr hinzufügen",
+    year_invalid: "Bitte ein Jahr zwischen 2020 und 2100 eingeben.",
+    no_change: "Keine Änderung.",
     not_loaded: "Arbeitszeit & Steuer ist nicht geladen.",
   },
   en: {
@@ -196,6 +226,36 @@ const STRINGS = {
     disclaimer:
       "An aid for the tax return, not tax advice. The integration is not a logbook.",
     missing: "Entity for {key} not found or disabled.",
+    settings: "Settings",
+    frequent: "Frequently used",
+    on: "on",
+    off: "off",
+    choose: "– select –",
+    add_entity: "+ Add entity",
+    read_only: "Only administrators can change settings.",
+    options_hint:
+      "The same settings are in Settings → Devices & services → Arbeitszeit & Steuer → Configure.",
+    target_today: "Today's target reached at {time}",
+    presence: "Presence including break {time}",
+    break_incl: "incl. {n} min break",
+    laptop_now: "Now: \"{state}\" since {time}",
+    zone_missing: "Zone not found.",
+    in_zone: "The person is in the zone right now.",
+    not_in_zone: "The person is not in the zone right now (\"{state}\").",
+    calendar_found: "Calendar found.",
+    calendar_missing: "Calendar not found.",
+    test_send: "Send test",
+    test_sent: "Test message sent to {service}.",
+    no_notify_service: "Enter a notify service of the companion app first.",
+    open_dashboard: "Open dashboard",
+    tax_years: "Tax years",
+    custom: "customised",
+    default: "default",
+    default_value: "Default: {value}",
+    reset_default: "Reset to default",
+    add_year: "Add year",
+    year_invalid: "Please enter a year between 2020 and 2100.",
+    no_change: "No change.",
     not_loaded: "Arbeitszeit & Steuer is not loaded.",
   },
 };
@@ -1501,6 +1561,692 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Settings card: the options of the integration, grouped in tiles
+// ---------------------------------------------------------------------------
+// Only native form controls: the internal form elements of the frontend are
+// not part of a public API (and change with the scoped element registry).
+const SECTION_ICONS = {
+  "general.person": "mdi:account-outline",
+  "general.notifications": "mdi:bell-outline",
+  "general.dashboard": "mdi:view-dashboard-outline",
+  "worktime.target": "mdi:coffee-outline",
+  "worktime.workdays": "mdi:calendar-week",
+  "worktime.absence": "mdi:beach",
+  "detection.laptop": "mdi:laptop",
+  "detection.office": "mdi:office-building-marker-outline",
+  "detection.business_trip": "mdi:train-car",
+  "car_tax.car": "mdi:car-outline",
+  "actions.homeoffice": "mdi:home-account",
+  "actions.office": "mdi:office-building",
+  "actions.business_trip": "mdi:train-car",
+};
+const TAX_TILE = "tax_years";
+
+function selectorOf(field) {
+  const [type, config] = Object.entries(field.selector || { text: {} })[0];
+  return { type, config: config || {} };
+}
+
+function digitsOf(step) {
+  const text = String(step ?? 1);
+  return text.includes(".") ? text.split(".")[1].length : 0;
+}
+
+function entityName(hass, entityId) {
+  const state = hass.states[entityId];
+  return state?.attributes?.friendly_name || entityId;
+}
+
+function entityMatches(entityId, state, config) {
+  const domain = entityId.split(".")[0];
+  const domains = [].concat(config.domain || []);
+  if (domains.length && !domains.includes(domain)) return false;
+  const classes = [].concat(config.device_class || []);
+  if (classes.length && !classes.includes(state?.attributes?.device_class)) return false;
+  return true;
+}
+
+class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
+  static getStubConfig() {
+    return {};
+  }
+
+  constructor() {
+    super();
+    this._settings = null;
+    this._edit = null; // section id or "tax_year:<year>"
+    this._draft = {};
+    this._errors = {};
+    this._notes = {}; // tile id → {text, error}
+    this._quickErrors = {};
+    this._extraYears = [];
+    this._busy = false;
+    this._sub = null;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  getCardSize() {
+    return 12;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    if (this._hass) this._subscribe();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  _needsRender(old, hass) {
+    if (!this._sub) this._subscribe();
+    else if (old && language(old) !== language(hass)) this._resubscribe();
+    return !old || old.locale !== hass.locale;
+  }
+
+  // --- data -----------------------------------------------------------------
+  _subscribe() {
+    if (this._sub || !this._hass) return;
+    const lang = language(this._hass);
+    const sub = this._hass.connection.subscribeMessage(
+      (payload) => {
+        this._settings = payload;
+        this._loadError = null;
+        this._schedule();
+      },
+      { type: `${DOMAIN}/subscribe_settings`, language: lang, extra_years: this._extraYears }
+    );
+    this._sub = sub;
+    sub.catch((err) => {
+      if (this._sub !== sub) return;
+      this._sub = null;
+      this._loadError = errorText(err);
+      this._schedule();
+    });
+  }
+
+  _unsubscribe() {
+    const sub = this._sub;
+    this._sub = null;
+    sub?.then((unsub) => unsub()).catch(() => {});
+  }
+
+  _resubscribe() {
+    this._unsubscribe();
+    this._subscribe();
+  }
+
+  _section(id) {
+    if (id?.startsWith("tax_year:")) {
+      return this._settings.tax_years.find((year) => year.id === id);
+    }
+    return this._settings.sections.find((section) => section.id === id);
+  }
+
+  get _canEdit() {
+    return Boolean(this._settings?.can_edit);
+  }
+
+  // --- values ---------------------------------------------------------------
+  _display(field, value) {
+    const { type, config } = selectorOf(field);
+    if (value === undefined || value === null || value === "" ||
+        (Array.isArray(value) && !value.length)) return "–";
+    switch (type) {
+      case "entity":
+        return [].concat(value).map((id) => entityName(this._hass, id)).join(", ");
+      case "number": {
+        const unit = config.unit_of_measurement ? ` ${config.unit_of_measurement}` : "";
+        const number = new Intl.NumberFormat(numberLocale(this._hass), {
+          maximumFractionDigits: digitsOf(config.step),
+        }).format(Number(value));
+        return `${number}${unit}`;
+      }
+      case "boolean":
+        return this.t(value ? "on" : "off");
+      case "time":
+        return String(value).slice(0, 5);
+      case "select": {
+        const labels = Object.fromEntries((field.options || []).map((o) => [o.value, o.label]));
+        return [].concat(value).map((v) => labels[v] ?? v).join(", ");
+      }
+      default:
+        return String(value);
+    }
+  }
+
+  _readValue(field, node) {
+    const { type, config } = selectorOf(field);
+    if (type === "boolean") return node.checked;
+    const raw = node.value;
+    if (raw === "") return null;
+    if (type === "number") return Number(raw);
+    if (type === "time") return raw.length === 5 ? `${raw}:00` : raw;
+    return raw;
+  }
+
+  // --- controls -------------------------------------------------------------
+  _control(field, value, prefix, disabled) {
+    const { type, config } = selectorOf(field);
+    const name = esc(field.name);
+    const dis = disabled ? "disabled" : "";
+    const attr = `data-${prefix}="${name}" ${dis}`;
+    if (type === "boolean") {
+      return `<input type="checkbox" class="switch" ${attr} ${value ? "checked" : ""}>`;
+    }
+    if (type === "number") {
+      const unit = config.unit_of_measurement
+        ? `<span class="unit">${esc(config.unit_of_measurement)}</span>` : "";
+      return `<span class="with-unit"><input type="number" ${attr}
+        min="${esc(config.min ?? "")}" max="${esc(config.max ?? "")}" step="${esc(config.step ?? "any")}"
+        value="${esc(value ?? "")}">${unit}</span>`;
+    }
+    if (type === "time") {
+      return `<input type="time" ${attr} value="${esc(String(value ?? "").slice(0, 5))}">`;
+    }
+    if (type === "select" && config.multiple) {
+      const selected = new Set([].concat(value || []));
+      return `<div class="chips">${(field.options || [])
+        .map((o) => `<button type="button" class="chip-toggle ${selected.has(o.value) ? "on" : ""}"
+          data-${prefix}-multi="${name}" data-value="${esc(o.value)}" ${dis}
+          aria-pressed="${selected.has(o.value)}">${esc(o.label)}</button>`)
+        .join("")}</div>`;
+    }
+    if (type === "select" && config.custom_value) {
+      const list = `${prefix}-${name}-list`;
+      return `<input type="text" list="${list}" ${attr} value="${esc(value ?? "")}">
+        <datalist id="${list}">${(field.options || [])
+          .map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}</datalist>`;
+    }
+    if (type === "select") {
+      const options = (field.options || [])
+        .map((o) => `<option value="${esc(o.value)}" ${o.value === value ? "selected" : ""}>
+          ${esc(o.label)}</option>`).join("");
+      return `<select ${attr}>${options}</select>`;
+    }
+    if (type === "entity" && config.multiple) {
+      const chosen = [].concat(value || []);
+      const chips = chosen.map((id) => `<span class="chip">${esc(entityName(this._hass, id))}
+        <button type="button" class="icon" data-${prefix}-drop="${name}" data-value="${esc(id)}"
+          title="${esc(this.t("remove"))}" ${dis}><ha-icon icon="mdi:close"></ha-icon></button></span>`);
+      return `<div class="chips">${chips.join("")}</div>
+        <select data-${prefix}-add="${name}" ${dis}>
+          <option value="">${esc(this.t("add_entity"))}</option>
+          ${this._entityOptions(config, null, chosen)}</select>`;
+    }
+    if (type === "entity") {
+      return `<select ${attr}><option value="">${esc(this.t("choose"))}</option>
+        ${this._entityOptions(config, value, [])}</select>`;
+    }
+    return `<input type="text" ${attr} value="${esc(value ?? "")}">`;
+  }
+
+  _entityOptions(config, selected, exclude) {
+    const ids = Object.keys(this._hass.states)
+      .filter((id) => entityMatches(id, this._hass.states[id], config) && !exclude.includes(id));
+    if (selected && !ids.includes(selected)) ids.push(selected);
+    return ids
+      .map((id) => [id, entityName(this._hass, id)])
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([id, name]) => `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>
+        ${esc(name === id ? id : `${name} (${id})`)}</option>`)
+      .join("");
+  }
+
+  _fieldRow(field, value, prefix, disabled, error, hint) {
+    const { type } = selectorOf(field);
+    const inline = type === "boolean";
+    return `<div class="field ${inline ? "inline" : ""} ${error ? "invalid" : ""}">
+      <label class="label" >${esc(field.label)}</label>
+      <div class="control">${this._control(field, value, prefix, disabled)}</div>
+      ${field.description ? `<div class="help">${esc(field.description)}</div>` : ""}
+      ${hint ? `<div class="help">${esc(hint)}</div>` : ""}
+      ${error ? `<div class="error">${esc(error)}</div>` : ""}
+    </div>`;
+  }
+
+  // --- rendering ------------------------------------------------------------
+  _render() {
+    if (!this._settings) {
+      this.shadowRoot.innerHTML = `<style>${BASE_STYLE}</style><ha-card>
+        <div class="header"><ha-icon icon="mdi:cog-outline"></ha-icon>
+          <span class="name">${esc(this._config.title || this.t("settings"))}</span></div>
+        <div class="${this._loadError ? "error" : "muted"}">${esc(this._loadError || this.t("loading"))}</div>
+      </ha-card>`;
+      return;
+    }
+    const groups = [];
+    let page = null;
+    for (const section of this._settings.sections) {
+      if (section.page !== page) {
+        if (page === "car_tax") groups.push(this._renderTaxYears());
+        page = section.page;
+        groups.push(`<h3>${esc(section.page_title)}</h3>`);
+      }
+      groups.push(this._renderTile(section));
+    }
+    if (page === "car_tax") groups.push(this._renderTaxYears());
+
+    this.shadowRoot.innerHTML = `
+      <style>${BASE_STYLE}${SETTINGS_STYLE}</style>
+      <ha-card>
+        <div class="header"><ha-icon icon="mdi:cog-outline"></ha-icon>
+          <span class="name">${esc(this._config.title || this.t("settings"))}</span></div>
+        ${this._canEdit ? "" : `<div class="readonly muted"><ha-icon icon="mdi:lock-outline"></ha-icon>
+          ${esc(this.t("read_only"))}</div>`}
+        ${this._renderQuick()}
+        ${groups.join("")}
+        <div class="footer muted">${esc(this.t("options_hint"))}</div>
+      </ha-card>`;
+    this._bind();
+  }
+
+  _renderQuick() {
+    const rows = this._settings.quick
+      .map(({ section, name }) => {
+        const sec = this._section(section);
+        const field = sec?.fields.find((f) => f.name === name);
+        if (!field) return "";
+        return this._fieldRow(field, sec.values[name], "quick", !this._canEdit,
+          this._quickErrors[name]);
+      })
+      .join("");
+    const reached = this._settings.live?.target_reached;
+    return `<div class="quick">
+      <div class="quick-head"><ha-icon icon="mdi:star-outline"></ha-icon>${esc(this.t("frequent"))}</div>
+      <div class="quick-grid">${rows}</div>
+      ${reached ? `<div class="preview"><ha-icon icon="mdi:flag-checkered"></ha-icon>
+        ${esc(this.t("target_today", { time: fmtClock(this._hass, reached) }))}</div>` : ""}
+    </div>`;
+  }
+
+  _liveLine(section) {
+    const live = this._settings.live || {};
+    if (section.id === "detection.laptop") {
+      if (!live.laptop) return "";
+      return this.t("laptop_now", {
+        state: live.laptop.state ?? "–",
+        time: live.laptop.since ? fmtClock(this._hass, live.laptop.since) : "–",
+      });
+    }
+    if (section.id === "detection.office" && live.office_zone) {
+      if (!live.office_zone.exists) return this.t("zone_missing");
+      return live.office_zone.inside
+        ? this.t("in_zone")
+        : this.t("not_in_zone", { state: live.office_zone.person_state ?? "–" });
+    }
+    if (section.id === "detection.business_trip" && live.trip_calendar) {
+      return this.t(live.trip_calendar.exists ? "calendar_found" : "calendar_missing");
+    }
+    return "";
+  }
+
+  _renderTile(section) {
+    const editing = this._edit === section.id;
+    const icon = SECTION_ICONS[section.id] || "mdi:cog-outline";
+    const live = this._liveLine(section);
+    const note = this._notes[section.id];
+    const extra = [];
+    if (section.id === "general.notifications" && this._canEdit) {
+      extra.push(`<button data-test ${this._busy ? "disabled" : ""}>
+        <ha-icon icon="mdi:send-outline"></ha-icon>${esc(this.t("test_send"))}</button>`);
+    }
+    if (section.id === "general.dashboard" && section.values.dashboard_path) {
+      extra.push(`<a class="link" href="${esc(section.values.dashboard_path)}">
+        ${esc(this.t("open_dashboard"))}</a>`);
+    }
+    const body = editing
+      ? this._renderForm(section)
+      : `<dl class="summary">${section.fields
+          .map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(this._display(f, section.values[f.name]))}</dd>`)
+          .join("")}</dl>`;
+    return `<div class="tile ${editing ? "editing" : ""}" data-tile="${esc(section.id)}">
+      <div class="tile-head"><ha-icon icon="${icon}"></ha-icon>
+        <span class="title">${esc(section.title)}</span>
+        ${this._canEdit && !editing ? `<button data-edit="${esc(section.id)}">
+          <ha-icon icon="mdi:pencil-outline"></ha-icon>${esc(this.t("edit"))}</button>` : ""}
+      </div>
+      ${section.description && editing ? `<div class="help">${esc(section.description)}</div>` : ""}
+      ${live ? `<div class="live"><ha-icon icon="mdi:access-point"></ha-icon>${esc(live)}</div>` : ""}
+      ${body}
+      ${extra.length ? `<div class="buttons">${extra.join("")}</div>` : ""}
+      ${note ? `<div class="${note.error ? "error" : "ok"}">${esc(note.text)}</div>` : ""}
+    </div>`;
+  }
+
+  _renderForm(section) {
+    const isTax = section.id.startsWith("tax_year:");
+    const fields = section.fields
+      .map((field) => {
+        const hint = isTax && section.defaults
+          ? this.t("default_value", { value: this._display(field, section.defaults[field.name]) })
+          : null;
+        return this._fieldRow(field, this._draft[field.name], "field", this._busy,
+          this._errors[field.name], hint);
+      })
+      .join("");
+    const preview = section.id === "worktime.target" ? `<div class="preview" data-preview></div>` : "";
+    return `<div class="form-grid" data-form>${fields}</div>
+      ${preview}
+      ${this._errors.base ? `<div class="error">${esc(this._errors.base)}</div>` : ""}
+      <div class="buttons">
+        <button class="primary" data-submit ${this._busy ? "disabled" : ""}>${esc(this.t("save"))}</button>
+        ${isTax ? `<button data-reset ${this._busy ? "disabled" : ""}>${esc(this.t("reset_default"))}</button>` : ""}
+        <button data-close>${esc(this.t("cancel"))}</button>
+      </div>`;
+  }
+
+  _renderTaxYears() {
+    const years = this._settings.tax_years || [];
+    const editing = years.find((year) => year.id === this._edit);
+    const note = this._notes[TAX_TILE];
+    const rows = years
+      .map((year) => `<div class="row">
+        <div class="grow">${esc(year.year)}</div>
+        <span class="chip ${year.custom ? "on" : ""}">${esc(this.t(year.custom ? "custom" : "default"))}</span>
+        ${this._canEdit ? `<button data-edit="${esc(year.id)}" ${editing ? "disabled" : ""}>
+          <ha-icon icon="mdi:pencil-outline"></ha-icon>${esc(this.t("edit"))}</button>` : ""}
+      </div>`)
+      .join("");
+    const add = this._canEdit && !editing
+      ? `<div class="buttons"><input type="number" data-new-year min="2020" max="2100"
+          placeholder="${esc(new Date().getFullYear() + 1)}">
+          <button data-add-year><ha-icon icon="mdi:plus"></ha-icon>${esc(this.t("add_year"))}</button></div>`
+      : "";
+    return `<div class="tile ${editing ? "editing" : ""}" data-tile="${TAX_TILE}">
+      <div class="tile-head"><ha-icon icon="mdi:scale-balance"></ha-icon>
+        <span class="title">${esc(this.t("tax_years"))}</span></div>
+      ${editing ? `<div class="subtitle">${esc(editing.title)}</div>
+        <div class="help">${esc(editing.description)}</div>${this._renderForm(editing)}` : rows}
+      ${add}
+      ${note ? `<div class="${note.error ? "error" : "ok"}">${esc(note.text)}</div>` : ""}
+    </div>`;
+  }
+
+  // --- events ---------------------------------------------------------------
+  _bind() {
+    const root = this.shadowRoot;
+    const on = (selector, event, handler) =>
+      root.querySelectorAll(selector).forEach((node) => node.addEventListener(event, (ev) => handler(node, ev)));
+
+    on("[data-edit]", "click", (node) => this._openForm(node.dataset.edit));
+    on("[data-close]", "click", () => this._closeForm());
+    on("[data-submit]", "click", () => this._save());
+    on("[data-reset]", "click", () => this._resetTaxYear());
+    on("[data-test]", "click", () => this._sendTest());
+    on("[data-add-year]", "click", () => this._addYear());
+
+    const field = (name) => this._section(this._edit)?.fields.find((f) => f.name === name);
+    on("[data-field]", "change", (node) => {
+      const f = field(node.dataset.field);
+      if (!f) return;
+      this._draft[f.name] = this._readValue(f, node);
+      this._preview();
+    });
+    on("[data-field]", "input", (node) => {
+      const f = field(node.dataset.field);
+      if (f) this._draft[f.name] = this._readValue(f, node);
+    });
+    on("[data-field-multi]", "click", (node) => {
+      const name = node.dataset.fieldMulti;
+      const values = new Set([].concat(this._draft[name] || []));
+      if (values.has(node.dataset.value)) values.delete(node.dataset.value);
+      else values.add(node.dataset.value);
+      const order = (field(name)?.options || []).map((o) => o.value);
+      this._draft[name] = order.filter((v) => values.has(v));
+      this._schedule();
+    });
+    on("[data-field-add]", "change", (node) => {
+      const name = node.dataset.fieldAdd;
+      if (!node.value) return;
+      this._draft[name] = [...[].concat(this._draft[name] || []), node.value];
+      this._schedule();
+    });
+    on("[data-field-drop]", "click", (node) => {
+      const name = node.dataset.fieldDrop;
+      this._draft[name] = [].concat(this._draft[name] || []).filter((v) => v !== node.dataset.value);
+      this._schedule();
+    });
+
+    // quick settings are saved right away
+    const quickField = (name) => {
+      const ref = this._settings.quick.find((q) => q.name === name);
+      const section = ref && this._section(ref.section);
+      return section && [section, section.fields.find((f) => f.name === name)];
+    };
+    on("[data-quick]", "change", (node) => {
+      const [section, f] = quickField(node.dataset.quick) || [];
+      if (f) this._saveQuick(section, f.name, this._readValue(f, node));
+    });
+    on("[data-quick-multi]", "click", (node) => {
+      const [section, f] = quickField(node.dataset.quickMulti) || [];
+      if (!f) return;
+      const values = new Set([].concat(section.values[f.name] || []));
+      if (values.has(node.dataset.value)) values.delete(node.dataset.value);
+      else values.add(node.dataset.value);
+      this._saveQuick(section, f.name, f.options.map((o) => o.value).filter((v) => values.has(v)));
+    });
+    if (this._edit === "worktime.target") this._preview();
+  }
+
+  _openForm(id) {
+    const section = this._section(id);
+    if (!section) return;
+    this._edit = id;
+    this._draft = { ...section.values };
+    this._errors = {};
+    this._notes = {};
+    this._schedule();
+  }
+
+  _closeForm() {
+    this._edit = null;
+    this._draft = {};
+    this._errors = {};
+    this._schedule();
+  }
+
+  _tileOf(id) {
+    return id.startsWith("tax_year:") ? TAX_TILE : id;
+  }
+
+  async _update(section, values) {
+    return this._hass.callWS({
+      type: `${DOMAIN}/settings/update`,
+      section,
+      values,
+      language: language(this._hass),
+    });
+  }
+
+  async _save(values = null) {
+    const id = this._edit;
+    const section = this._section(id);
+    if (!section || this._busy) return;
+    const payload = {};
+    for (const field of section.fields) payload[field.name] = (values || this._draft)[field.name] ?? null;
+    this._busy = true;
+    this._schedule();
+    try {
+      const result = await this._update(id, payload);
+      if (Object.keys(result.errors || {}).length) {
+        this._errors = result.errors;
+      } else {
+        if (result.settings) this._settings = result.settings;
+        this._edit = null;
+        this._draft = {};
+        this._errors = {};
+        this._notes[this._tileOf(id)] = { text: this.t(result.saved ? "saved" : "no_change") };
+      }
+    } catch (err) {
+      this._errors = { base: errorText(err) };
+    }
+    this._busy = false;
+    this._schedule();
+  }
+
+  _resetTaxYear() {
+    const section = this._section(this._edit);
+    if (section?.defaults) this._save(section.defaults);
+  }
+
+  async _saveQuick(section, name, value) {
+    this._quickErrors = {};
+    try {
+      const result = await this._update(section.id, { [name]: value });
+      if (Object.keys(result.errors || {}).length) {
+        this._quickErrors = { [name]: result.errors[name] || Object.values(result.errors)[0] };
+      } else if (result.settings) {
+        this._settings = result.settings;
+      }
+    } catch (err) {
+      this._quickErrors = { [name]: errorText(err) };
+    }
+    this._schedule();
+  }
+
+  async _sendTest() {
+    const tile = "general.notifications";
+    const service = this._edit === tile ? this._draft.notify_service : undefined;
+    this._busy = true;
+    this._schedule();
+    try {
+      const message = { type: `${DOMAIN}/settings/test_notification`, language: language(this._hass) };
+      if (service) message.service = service;
+      const result = await this._hass.callWS(message);
+      this._notes[tile] = { text: this.t("test_sent", { service: result.service }) };
+    } catch (err) {
+      this._notes[tile] = {
+        text: err?.code === "no_notify_service" ? this.t("no_notify_service") : errorText(err),
+        error: true,
+      };
+    }
+    this._busy = false;
+    this._schedule();
+  }
+
+  _addYear() {
+    const input = this.shadowRoot.querySelector("[data-new-year]");
+    const year = Number(input?.value || new Date().getFullYear() + 1);
+    if (!Number.isInteger(year) || year < 2020 || year > 2100) {
+      this._notes[TAX_TILE] = { text: this.t("year_invalid"), error: true };
+      this._schedule();
+      return;
+    }
+    if (!this._extraYears.includes(year)) this._extraYears = [...this._extraYears, year];
+    this._pendingYear = `tax_year:${year}`;
+    const open = () => {
+      if (this._section(this._pendingYear)) {
+        this._openForm(this._pendingYear);
+        this._pendingYear = null;
+        return true;
+      }
+      return false;
+    };
+    if (!open()) {
+      const previous = this._settings;
+      this._resubscribe();
+      const wait = () => {
+        if (this._settings !== previous && open()) return;
+        if (this._pendingYear) setTimeout(wait, 50);
+      };
+      setTimeout(wait, 0);
+    }
+  }
+
+  _preview() {
+    if (this._edit !== "worktime.target") return;
+    clearTimeout(this._previewTimer);
+    this._previewTimer = setTimeout(async () => {
+      const node = this.shadowRoot.querySelector("[data-preview]");
+      if (!node) return;
+      const values = {};
+      for (const [key, value] of Object.entries(this._draft)) {
+        if (value !== null && value !== undefined) values[key] = value;
+      }
+      try {
+        const result = await this._hass.callWS({ type: `${DOMAIN}/settings/preview`, values });
+        const parts = [this.t("presence", { time: fmtMinutes(result.presence_minutes ?? 0) })];
+        if (result.reached_at) {
+          let text = this.t("target_today", { time: fmtClock(this._hass, result.reached_at) });
+          if (result.break_minutes) text += ` (${this.t("break_incl", { n: result.break_minutes })})`;
+          parts.unshift(text);
+        }
+        node.textContent = `→ ${parts.join(" · ")}`;
+      } catch (err) {
+        node.textContent = "";
+      }
+    }, 250);
+  }
+}
+
+const SETTINGS_STYLE = `
+  h3 { font-size: 0.95em; font-weight: 500; margin: 20px 0 8px; color: var(--secondary-text-color);
+    text-transform: uppercase; letter-spacing: 0.04em; }
+  .readonly { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+  .readonly ha-icon { --mdc-icon-size: 18px; }
+  .quick { border-radius: 12px; padding: 12px; background: var(--secondary-background-color); }
+  .quick-head { display: flex; align-items: center; gap: 6px; font-weight: 500; margin-bottom: 8px; }
+  .quick-head ha-icon, .preview ha-icon, .live ha-icon { --mdc-icon-size: 18px; }
+  .quick-grid, .form-grid { display: grid; gap: 12px 16px;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .quick .field .help { display: none; }
+  .preview { display: flex; align-items: center; gap: 6px; margin-top: 10px;
+    color: var(--primary-color); font-weight: 500; }
+  .preview:empty { display: none; }
+  .tile { border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px;
+    margin-bottom: 10px; }
+  .tile.editing { border-color: var(--primary-color); }
+  .tile-head { display: flex; align-items: center; gap: 8px; }
+  .tile-head .title { flex: 1; font-weight: 500; }
+  .tile-head ha-icon { color: var(--primary-color); }
+  .subtitle { font-weight: 500; margin: 8px 0 2px; }
+  .live { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.9em;
+    color: var(--secondary-text-color); }
+  dl.summary { display: grid; grid-template-columns: minmax(40%, max-content) minmax(0, 1fr); gap: 2px 12px;
+    margin: 8px 0 0; font-size: 0.9em; }
+  dl.summary dt { color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; }
+  dl.summary dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere; }
+  .form-grid { margin-top: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field.inline { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .field.inline .label { flex: 1; }
+  .field.inline .help, .field.inline .error { flex-basis: 100%; }
+  .field .label { font-size: 0.85em; color: var(--secondary-text-color); }
+  .field.invalid input, .field.invalid select { border-color: var(--error-color, #db4437); }
+  .field .error { margin-top: 0; font-size: 0.85em; }
+  .control { display: flex; flex-direction: column; gap: 6px; }
+  .control input:not([type=checkbox]), .control select { width: 100%; }
+  .with-unit { display: flex; align-items: center; gap: 6px; }
+  .with-unit .unit { color: var(--secondary-text-color); font-size: 0.9em; }
+  .help { font-size: 0.8em; color: var(--secondary-text-color); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips:empty { display: none; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; }
+  .chip button.icon ha-icon { --mdc-icon-size: 14px; }
+  button.chip-toggle { padding: 4px 10px; font-size: 0.85em; }
+  button.chip-toggle.on { background: var(--primary-color); color: var(--text-primary-color, #fff);
+    border-color: var(--primary-color); }
+  input.switch { appearance: none; -webkit-appearance: none; width: 36px; height: 20px;
+    border-radius: 10px; padding: 0; position: relative; cursor: pointer; border: none;
+    background: var(--disabled-color, #bdbdbd); transition: background 0.15s; flex: none; }
+  input.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px;
+    height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+  input.switch:checked { background: var(--primary-color); }
+  input.switch:checked::after { left: 18px; }
+  input.switch:disabled { cursor: default; opacity: 0.6; }
+  [data-new-year] { width: 110px; }
+  .ok { color: var(--success-color, #43a047); margin-top: 8px; font-size: 0.9em; }
+  a.link { color: var(--primary-color); align-self: center; }
+  .footer { margin-top: 12px; font-size: 0.8em; }
+`;
+
+// ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
 const CARDS = [
@@ -1514,6 +2260,8 @@ const CARDS = [
     "Edit, add and remove sessions and breaks, day type, export / Sitzungen und Pausen korrigieren"],
   ["arbeitszeit-steuer-tax-card", ArbeitszeitTaxCard, "Arbeitszeit: Steuer",
     "180-trip gauge, days and amounts / 180-Fahrten-Anzeige, Tage und Beträge"],
+  ["arbeitszeit-steuer-settings-card", ArbeitszeitSettingsCard, "Arbeitszeit: Einstellungen",
+    "All settings of the integration / Alle Einstellungen der Integration"],
 ];
 
 window.customCards = window.customCards || [];

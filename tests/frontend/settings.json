@@ -1,0 +1,2386 @@
+{
+ "de": {
+  "entry_id": "e1",
+  "can_edit": true,
+  "language": "de",
+  "sections": [
+   {
+    "id": "general.person",
+    "page": "general",
+    "page_title": "Allgemein",
+    "title": "Person & Arbeitsweg",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "person"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "person",
+      "required": true,
+      "label": "Person"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 500.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "km"
+       }
+      },
+      "name": "distance_km",
+      "required": true,
+      "label": "Entfernung Wohnung – erste Tätigkeitsstätte (volle km)",
+      "description": "Kürzeste Straßenverbindung, nur volle Kilometer. Grundlage für Entfernungspauschale und Dienstwagen."
+     }
+    ],
+    "values": {
+     "person": "person.anna",
+     "distance_km": 25
+    }
+   },
+   {
+    "id": "general.notifications",
+    "page": "general",
+    "page_title": "Allgemein",
+    "title": "Benachrichtigungen",
+    "fields": [
+     {
+      "selector": {
+       "select": {
+        "options": [],
+        "translation_key": "notify_service",
+        "multiple": false,
+        "custom_value": true,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "notify_service",
+      "required": true,
+      "label": "Dienst der Companion-App",
+      "description": "z. B. notify.mobile_app_iphone. Vorschläge kommen als Benachrichtigung mit Buttons.",
+      "options": []
+     },
+     {
+      "selector": {
+       "time": {}
+      },
+      "name": "reminder_time",
+      "required": true,
+      "label": "„Vergessen?“ um",
+      "description": "Bist du um diese Uhrzeit noch eingestempelt, fragt Home Assistant nach."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 1.0,
+        "max": 24.0,
+        "step": 0.5,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "forgotten_hours",
+      "required": true,
+      "label": "Vergessen nach",
+      "description": "Eine Sitzung, die länger läuft, gilt als vergessen."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 240.0,
+        "step": 5.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "suggestion_reminder_minutes",
+      "required": true,
+      "label": "Vorschläge erinnern nach",
+      "description": "0 = keine Erinnerung."
+     },
+     {
+      "selector": {
+       "time": {}
+      },
+      "name": "evening_time",
+      "required": true,
+      "label": "Abendfrage um"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "evening_enabled",
+      "required": true,
+      "label": "Abendfrage „… stimmt das?“"
+     }
+    ],
+    "values": {
+     "notify_service": "notify.mobile_app_iphone",
+     "reminder_time": "20:00:00",
+     "forgotten_hours": 10,
+     "suggestion_reminder_minutes": 30,
+     "evening_time": "21:00:00",
+     "evening_enabled": true
+    },
+    "description": "Vorschläge, Erinnerungen und Abendfrage kommen über die Companion-App."
+   },
+   {
+    "id": "general.dashboard",
+    "page": "general",
+    "page_title": "Allgemein",
+    "title": "Dashboard",
+    "fields": [
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "dashboard_path",
+      "required": true,
+      "label": "Pfad des Dashboards (Link in Benachrichtigungen)",
+      "description": "Standard: /arbeitszeit-steuer/0 (das angelegte Dashboard)."
+     }
+    ],
+    "values": {
+     "dashboard_path": "/arbeitszeit-steuer/0"
+    },
+    "description": "Die Integration legt ihr Dashboard beim ersten Einrichten an. Gelöscht? Mit der Aktion „Dashboard anlegen“ neu anlegen."
+   },
+   {
+    "id": "worktime.target",
+    "page": "worktime",
+    "page_title": "Arbeitszeit & Arbeitstage",
+    "title": "Tagessoll & Pausen",
+    "fields": [
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 12.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "daily_target_hours",
+      "required": true,
+      "label": "Soll je Arbeitstag"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "break_auto",
+      "required": true,
+      "label": "Automatischer Pausenabzug"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "break_threshold_1_hours",
+      "required": true,
+      "label": "Arbeitszeit über (Stufe 1)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 120.0,
+        "step": 5.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "break_minutes_1",
+      "required": true,
+      "label": "Pause (Stufe 1)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "break_threshold_2_hours",
+      "required": true,
+      "label": "Arbeitszeit über (Stufe 2)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 120.0,
+        "step": 5.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "break_minutes_2",
+      "required": true,
+      "label": "Pause (Stufe 2)"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "break_round_up",
+      "required": true,
+      "label": "Erfasste Pausen aufrunden",
+      "description": "Lücken zwischen Sitzungen und nachgetragene Pausen werden auf die volle Pause aufgerundet."
+     }
+    ],
+    "values": {
+     "daily_target_hours": 8.0,
+     "break_auto": true,
+     "break_threshold_1_hours": 6.0,
+     "break_minutes_1": 30,
+     "break_threshold_2_hours": 9.0,
+     "break_minutes_2": 45,
+     "break_round_up": true
+    }
+   },
+   {
+    "id": "worktime.workdays",
+    "page": "worktime",
+    "page_title": "Arbeitszeit & Arbeitstage",
+    "title": "Arbeitstage",
+    "fields": [
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "mon",
+         "tue",
+         "wed",
+         "thu",
+         "fri",
+         "sat",
+         "sun"
+        ],
+        "translation_key": "weekday",
+        "multiple": true,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "workdays",
+      "required": true,
+      "label": "Arbeitstage",
+      "options": [
+       {
+        "value": "mon",
+        "label": "Montag"
+       },
+       {
+        "value": "tue",
+        "label": "Dienstag"
+       },
+       {
+        "value": "wed",
+        "label": "Mittwoch"
+       },
+       {
+        "value": "thu",
+        "label": "Donnerstag"
+       },
+       {
+        "value": "fri",
+        "label": "Freitag"
+       },
+       {
+        "value": "sat",
+        "label": "Samstag"
+       },
+       {
+        "value": "sun",
+        "label": "Sonntag"
+       }
+      ]
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "binary_sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "workday_entity",
+      "required": false,
+      "optional": true,
+      "label": "Workday-Sensor (optional)",
+      "description": "Ist er „aus“, ist heute kein Arbeitstag."
+     }
+    ],
+    "values": {
+     "workdays": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+     ]
+    }
+   },
+   {
+    "id": "worktime.absence",
+    "page": "worktime",
+    "page_title": "Arbeitszeit & Arbeitstage",
+    "title": "Feiertage & Abwesenheit",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "calendar"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "holiday_calendar",
+      "required": false,
+      "optional": true,
+      "label": "Feiertagskalender (Integration „Feiertag“)",
+      "description": "Jeder Eintrag in diesem Kalender macht den Tag frei."
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "calendar"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "absence_calendars",
+      "required": false,
+      "optional": true,
+      "label": "Abwesenheitskalender",
+      "description": "Einträge mit den Stichworten unten setzen den Tagestyp."
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "keywords_vacation",
+      "required": false,
+      "optional": true,
+      "label": "Stichwort Urlaub",
+      "description": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“."
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "keywords_sick",
+      "required": false,
+      "optional": true,
+      "label": "Stichwort Krank"
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "keywords_free",
+      "required": false,
+      "optional": true,
+      "label": "Stichwort Frei"
+     }
+    ],
+    "values": {
+     "holiday_calendar": "calendar.feiertage",
+     "absence_calendars": [
+      "calendar.urlaub"
+     ],
+     "keywords_vacation": "Urlaub",
+     "keywords_sick": "krank",
+     "keywords_free": "frei"
+    },
+    "description": "Kalendereinträge setzen den Tagestyp; eine Sitzung an dem Tag hat Vorrang."
+   },
+   {
+    "id": "detection.laptop",
+    "page": "detection",
+    "page_title": "Erkennung",
+    "title": "Homeoffice – Laptop im Heimnetz",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "device_tracker",
+         "binary_sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "laptop_entity",
+      "required": false,
+      "optional": true,
+      "label": "Laptop (device_tracker oder binary_sensor)",
+      "description": "Muss zuverlässig zwischen zu Hause/an und weg/aus wechseln."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 60.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "laptop_online_minutes",
+      "required": true,
+      "label": "Online gilt nach"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 120.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "laptop_offline_minutes",
+      "required": true,
+      "label": "Offline gilt nach"
+     }
+    ],
+    "values": {
+     "laptop_entity": "device_tracker.laptop",
+     "laptop_online_minutes": 2,
+     "laptop_offline_minutes": 10
+    },
+    "description": "Firmenlaptops antworten oft nicht auf Ping und nutzen zufällige MAC-Adressen (WLAN-Datenschutz). Prüfe vor dem Einrichten, ob die Entität zuverlässig wechselt (siehe README)."
+   },
+   {
+    "id": "detection.office",
+    "page": "detection",
+    "page_title": "Erkennung",
+    "title": "Büro – Zone",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "zone"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "office_zone",
+      "required": true,
+      "label": "Büro-Zone",
+      "description": "Lege die Zone vorher unter Einstellungen › Bereiche & Zonen an."
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "office_zone_detection",
+      "required": true,
+      "label": "Büro-Zone für Vorschläge nutzen"
+     }
+    ],
+    "values": {
+     "office_zone": "zone.buero",
+     "office_zone_detection": true
+    },
+    "description": "Betreten und Verlassen der Büro-Zone erzeugen Vorschläge."
+   },
+   {
+    "id": "detection.business_trip",
+    "page": "detection",
+    "page_title": "Erkennung",
+    "title": "Dienstreise",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "calendar"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "trip_calendar",
+      "required": false,
+      "optional": true,
+      "label": "Kalender"
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "trip_keyword",
+      "required": false,
+      "optional": true,
+      "label": "Stichwort"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "trip_distance_rule",
+      "required": true,
+      "label": "Entfernungsregel",
+      "description": "Verlässt du die Home-Zone weiter als die Entfernung, wird eine Dienstreise gestempelt."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 1.0,
+        "max": 1000.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "km"
+       }
+      },
+      "name": "trip_distance_km",
+      "required": true,
+      "label": "Ab Entfernung"
+     },
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "person",
+         "car"
+        ],
+        "translation_key": "position_source",
+        "multiple": false,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "trip_position_source",
+      "required": true,
+      "label": "Position aus",
+      "options": [
+       {
+        "value": "person",
+        "label": "Person"
+       },
+       {
+        "value": "car",
+        "label": "Dienstwagen"
+       }
+      ]
+     }
+    ],
+    "values": {
+     "trip_keyword": "Dienstreise",
+     "trip_distance_rule": false,
+     "trip_distance_km": 30,
+     "trip_position_source": "person"
+    },
+    "description": "Vorgeschlagene Startzeit ist das Verlassen der Home-Zone, Ende die Rückkehr."
+   },
+   {
+    "id": "car_tax.car",
+    "page": "car_tax",
+    "page_title": "Dienstwagen & Steuer",
+    "title": "Dienstwagen",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "device_tracker"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "car_tracker",
+      "required": false,
+      "optional": true,
+      "label": "Dienstwagen-Position (optional)",
+      "description": "Ankunft und Abfahrt des Dienstwagens im Büro erscheinen in Benachrichtigung und Dashboard."
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "odometer_sensor",
+      "required": false,
+      "optional": true,
+      "label": "Kilometerstand-Sensor"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 500000.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "list_price",
+      "required": true,
+      "label": "Bruttolistenpreis",
+      "description": "Inländischer Bruttolistenpreis bei Erstzulassung inkl. Sonderausstattung."
+     },
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "1",
+         "0_5",
+         "0_25"
+        ],
+        "translation_key": "ev_factor",
+        "multiple": false,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "ev_factor",
+      "required": true,
+      "label": "E-Auto-Faktor",
+      "description": "1 = Verbrenner, 0,5 = Hybrid/teures E-Auto, 0,25 = E-Auto unterhalb der Preisgrenze.",
+      "options": [
+       {
+        "value": "1",
+        "label": "1 (Verbrenner)"
+       },
+       {
+        "value": "0_5",
+        "label": "0,5"
+       },
+       {
+        "value": "0_25",
+        "label": "0,25"
+       }
+      ]
+     }
+    ],
+    "values": {
+     "list_price": 0,
+     "ev_factor": "1"
+    },
+    "description": "Die Integration ist kein Fahrtenbuch. Sie zählt nur Bürotage mit Dienstwagen für die 0,002-%-Regel."
+   },
+   {
+    "id": "actions.homeoffice",
+    "page": "actions",
+    "page_title": "Aktionen je Ort",
+    "title": "Homeoffice",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_homeoffice_start",
+      "required": false,
+      "optional": true,
+      "label": "Beim Start einschalten"
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_homeoffice_end",
+      "required": false,
+      "optional": true,
+      "label": "Beim Ende ausschalten"
+     }
+    ],
+    "values": {
+     "actions_homeoffice_start": [
+      "light.buero"
+     ]
+    }
+   },
+   {
+    "id": "actions.office",
+    "page": "actions",
+    "page_title": "Aktionen je Ort",
+    "title": "Büro",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_office_start",
+      "required": false,
+      "optional": true,
+      "label": "Beim Start einschalten"
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_office_end",
+      "required": false,
+      "optional": true,
+      "label": "Beim Ende ausschalten"
+     }
+    ],
+    "values": {}
+   },
+   {
+    "id": "actions.business_trip",
+    "page": "actions",
+    "page_title": "Aktionen je Ort",
+    "title": "Dienstreise",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_business_trip_start",
+      "required": false,
+      "optional": true,
+      "label": "Beim Start einschalten"
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_business_trip_end",
+      "required": false,
+      "optional": true,
+      "label": "Beim Ende ausschalten"
+     }
+    ],
+    "values": {}
+   }
+  ],
+  "quick": [
+   {
+    "section": "worktime.target",
+    "name": "daily_target_hours"
+   },
+   {
+    "section": "worktime.workdays",
+    "name": "workdays"
+   },
+   {
+    "section": "worktime.target",
+    "name": "break_auto"
+   },
+   {
+    "section": "general.notifications",
+    "name": "reminder_time"
+   },
+   {
+    "section": "general.notifications",
+    "name": "evening_enabled"
+   },
+   {
+    "section": "general.notifications",
+    "name": "evening_time"
+   }
+  ],
+  "tax_years": [
+   {
+    "id": "tax_year:2025",
+    "year": 2025,
+    "title": "Steuerparameter 2025",
+    "description": "Vorgaben kommen aus der zentralen Parameterdatei; Änderungen gelten nur für 2025. Hilfe für die Steuererklärung, ersetzt keine Steuerberatung.",
+    "fields": [
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "home_office_rate",
+      "required": true,
+      "label": "Homeoffice-Pauschale je Tag"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "home_office_max_days",
+      "required": true,
+      "label": "Höchstens Tage"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_first_20_km",
+      "required": true,
+      "label": "Entfernungspauschale je km (km 1–20)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_from_21_km",
+      "required": true,
+      "label": "Entfernungspauschale je km (ab km 21)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "flat_rate_percent",
+      "required": true,
+      "label": "Dienstwagen pauschal (% je km und Monat)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "single_trip_percent",
+      "required": true,
+      "label": "Dienstwagen Einzelbewertung (% je km und Fahrt)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "single_trip_max_trips",
+      "required": true,
+      "label": "Höchstens Fahrten"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 12.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "car_months",
+      "required": true,
+      "label": "Monate mit Dienstwagen"
+     }
+    ],
+    "values": {
+     "home_office_rate": 6.0,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.3,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "defaults": {
+     "home_office_rate": 6.0,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.3,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "custom": false
+   },
+   {
+    "id": "tax_year:2026",
+    "year": 2026,
+    "title": "Steuerparameter 2026",
+    "description": "Vorgaben kommen aus der zentralen Parameterdatei; Änderungen gelten nur für 2026. Hilfe für die Steuererklärung, ersetzt keine Steuerberatung.",
+    "fields": [
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "home_office_rate",
+      "required": true,
+      "label": "Homeoffice-Pauschale je Tag"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "home_office_max_days",
+      "required": true,
+      "label": "Höchstens Tage"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_first_20_km",
+      "required": true,
+      "label": "Entfernungspauschale je km (km 1–20)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_from_21_km",
+      "required": true,
+      "label": "Entfernungspauschale je km (ab km 21)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "flat_rate_percent",
+      "required": true,
+      "label": "Dienstwagen pauschal (% je km und Monat)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "single_trip_percent",
+      "required": true,
+      "label": "Dienstwagen Einzelbewertung (% je km und Fahrt)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "single_trip_max_trips",
+      "required": true,
+      "label": "Höchstens Fahrten"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 12.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "car_months",
+      "required": true,
+      "label": "Monate mit Dienstwagen"
+     }
+    ],
+    "values": {
+     "home_office_rate": 6.5,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.38,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "defaults": {
+     "home_office_rate": 6.0,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.38,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "custom": true
+   }
+  ],
+  "live": {
+   "notify_services": [
+    "notify.mobile_app_iphone"
+   ],
+   "laptop": {
+    "entity_id": "device_tracker.laptop",
+    "state": "home",
+    "since": "2026-03-02T07:12:00+00:00"
+   },
+   "office_zone": {
+    "entity_id": "zone.buero",
+    "exists": true,
+    "person_state": "home",
+    "inside": false
+   },
+   "target_reached": "2026-03-02T16:30:00+01:00"
+  },
+  "dashboard_path": "/arbeitszeit-steuer/0"
+ },
+ "en": {
+  "entry_id": "e1",
+  "can_edit": true,
+  "language": "en",
+  "sections": [
+   {
+    "id": "general.person",
+    "page": "general",
+    "page_title": "General",
+    "title": "Person & commute",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "person"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "person",
+      "required": true,
+      "label": "Person"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 500.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "km"
+       }
+      },
+      "name": "distance_km",
+      "required": true,
+      "label": "Distance home – first place of work (full km)",
+      "description": "Shortest road distance in full km. Used for the commuting allowance and the company car."
+     }
+    ],
+    "values": {
+     "person": "person.anna",
+     "distance_km": 25
+    }
+   },
+   {
+    "id": "general.notifications",
+    "page": "general",
+    "page_title": "General",
+    "title": "Notifications",
+    "fields": [
+     {
+      "selector": {
+       "select": {
+        "options": [],
+        "translation_key": "notify_service",
+        "multiple": false,
+        "custom_value": true,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "notify_service",
+      "required": true,
+      "label": "Companion app notify service",
+      "description": "e.g. notify.mobile_app_iphone. Suggestions arrive as notifications with buttons.",
+      "options": []
+     },
+     {
+      "selector": {
+       "time": {}
+      },
+      "name": "reminder_time",
+      "required": true,
+      "label": "\"Forgotten?\" at",
+      "description": "If you are still clocked in at this time, Home Assistant asks."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 1.0,
+        "max": 24.0,
+        "step": 0.5,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "forgotten_hours",
+      "required": true,
+      "label": "Forgotten after",
+      "description": "A session running longer counts as forgotten."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 240.0,
+        "step": 5.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "suggestion_reminder_minutes",
+      "required": true,
+      "label": "Remind of suggestions after",
+      "description": "0 = no reminder."
+     },
+     {
+      "selector": {
+       "time": {}
+      },
+      "name": "evening_time",
+      "required": true,
+      "label": "Evening check at"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "evening_enabled",
+      "required": true,
+      "label": "Evening check \"… is that right?\""
+     }
+    ],
+    "values": {
+     "notify_service": "notify.mobile_app_iphone",
+     "reminder_time": "20:00:00",
+     "forgotten_hours": 10,
+     "suggestion_reminder_minutes": 30,
+     "evening_time": "21:00:00",
+     "evening_enabled": true
+    },
+    "description": "Suggestions, reminders and the evening check arrive via the companion app."
+   },
+   {
+    "id": "general.dashboard",
+    "page": "general",
+    "page_title": "General",
+    "title": "Dashboard",
+    "fields": [
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "dashboard_path",
+      "required": true,
+      "label": "Dashboard path (link in notifications)",
+      "description": "Default: /arbeitszeit-steuer/0 (the created dashboard)."
+     }
+    ],
+    "values": {
+     "dashboard_path": "/arbeitszeit-steuer/0"
+    },
+    "description": "The integration creates its dashboard on the first setup. Deleted? Create it again with the action \"Create dashboard\"."
+   },
+   {
+    "id": "worktime.target",
+    "page": "worktime",
+    "page_title": "Working time & working days",
+    "title": "Daily target & breaks",
+    "fields": [
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 12.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "daily_target_hours",
+      "required": true,
+      "label": "Target per working day"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "break_auto",
+      "required": true,
+      "label": "Automatic break deduction"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "break_threshold_1_hours",
+      "required": true,
+      "label": "Working time above (level 1)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 120.0,
+        "step": 5.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "break_minutes_1",
+      "required": true,
+      "label": "Break (level 1)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "break_threshold_2_hours",
+      "required": true,
+      "label": "Working time above (level 2)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 120.0,
+        "step": 5.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "break_minutes_2",
+      "required": true,
+      "label": "Break (level 2)"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "break_round_up",
+      "required": true,
+      "label": "Round recorded breaks up",
+      "description": "Gaps between sessions and entered breaks are topped up to the full break."
+     }
+    ],
+    "values": {
+     "daily_target_hours": 8.0,
+     "break_auto": true,
+     "break_threshold_1_hours": 6.0,
+     "break_minutes_1": 30,
+     "break_threshold_2_hours": 9.0,
+     "break_minutes_2": 45,
+     "break_round_up": true
+    }
+   },
+   {
+    "id": "worktime.workdays",
+    "page": "worktime",
+    "page_title": "Working time & working days",
+    "title": "Working days",
+    "fields": [
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "mon",
+         "tue",
+         "wed",
+         "thu",
+         "fri",
+         "sat",
+         "sun"
+        ],
+        "translation_key": "weekday",
+        "multiple": true,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "workdays",
+      "required": true,
+      "label": "Working days",
+      "options": [
+       {
+        "value": "mon",
+        "label": "Monday"
+       },
+       {
+        "value": "tue",
+        "label": "Tuesday"
+       },
+       {
+        "value": "wed",
+        "label": "Wednesday"
+       },
+       {
+        "value": "thu",
+        "label": "Thursday"
+       },
+       {
+        "value": "fri",
+        "label": "Friday"
+       },
+       {
+        "value": "sat",
+        "label": "Saturday"
+       },
+       {
+        "value": "sun",
+        "label": "Sunday"
+       }
+      ]
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "binary_sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "workday_entity",
+      "required": false,
+      "optional": true,
+      "label": "Workday sensor (optional)",
+      "description": "If it is off, today is no working day."
+     }
+    ],
+    "values": {
+     "workdays": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+     ]
+    }
+   },
+   {
+    "id": "worktime.absence",
+    "page": "worktime",
+    "page_title": "Working time & working days",
+    "title": "Holidays & absence",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "calendar"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "holiday_calendar",
+      "required": false,
+      "optional": true,
+      "label": "Holiday calendar (Holiday integration)",
+      "description": "Every event in this calendar makes the day free."
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "calendar"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "absence_calendars",
+      "required": false,
+      "optional": true,
+      "label": "Absence calendars",
+      "description": "Events with the keywords below set the day type."
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "keywords_vacation",
+      "required": false,
+      "optional": true,
+      "label": "Keyword vacation",
+      "description": "Separate several with commas. Matches at the start of a word."
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "keywords_sick",
+      "required": false,
+      "optional": true,
+      "label": "Keyword sick"
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "keywords_free",
+      "required": false,
+      "optional": true,
+      "label": "Keyword free"
+     }
+    ],
+    "values": {
+     "holiday_calendar": "calendar.feiertage",
+     "absence_calendars": [
+      "calendar.urlaub"
+     ],
+     "keywords_vacation": "Urlaub",
+     "keywords_sick": "krank",
+     "keywords_free": "frei"
+    },
+    "description": "Calendar events set the day type; a session on that day takes precedence."
+   },
+   {
+    "id": "detection.laptop",
+    "page": "detection",
+    "page_title": "Detection",
+    "title": "Home office – laptop on the home network",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "device_tracker",
+         "binary_sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "laptop_entity",
+      "required": false,
+      "optional": true,
+      "label": "Laptop (device_tracker or binary_sensor)",
+      "description": "Must switch reliably between home/on and away/off."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 60.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "laptop_online_minutes",
+      "required": true,
+      "label": "Online after"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 120.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "min"
+       }
+      },
+      "name": "laptop_offline_minutes",
+      "required": true,
+      "label": "Offline after"
+     }
+    ],
+    "values": {
+     "laptop_entity": "device_tracker.laptop",
+     "laptop_online_minutes": 2,
+     "laptop_offline_minutes": 10
+    },
+    "description": "Company laptops often do not answer pings and use random MAC addresses. Check that the entity switches reliably before using it (see README)."
+   },
+   {
+    "id": "detection.office",
+    "page": "detection",
+    "page_title": "Detection",
+    "title": "Office – zone",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "zone"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "office_zone",
+      "required": true,
+      "label": "Office zone",
+      "description": "Create the zone first under Settings › Areas & zones."
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "office_zone_detection",
+      "required": true,
+      "label": "Use the office zone for suggestions"
+     }
+    ],
+    "values": {
+     "office_zone": "zone.buero",
+     "office_zone_detection": true
+    },
+    "description": "Entering and leaving the office zone create suggestions."
+   },
+   {
+    "id": "detection.business_trip",
+    "page": "detection",
+    "page_title": "Detection",
+    "title": "Business trip",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "calendar"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "trip_calendar",
+      "required": false,
+      "optional": true,
+      "label": "Calendar"
+     },
+     {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      },
+      "name": "trip_keyword",
+      "required": false,
+      "optional": true,
+      "label": "Keyword"
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "trip_distance_rule",
+      "required": true,
+      "label": "Distance rule",
+      "description": "Leaving home further than the distance stamps a business trip."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 1.0,
+        "max": 1000.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "km"
+       }
+      },
+      "name": "trip_distance_km",
+      "required": true,
+      "label": "From distance"
+     },
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "person",
+         "car"
+        ],
+        "translation_key": "position_source",
+        "multiple": false,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "trip_position_source",
+      "required": true,
+      "label": "Position from",
+      "options": [
+       {
+        "value": "person",
+        "label": "Person"
+       },
+       {
+        "value": "car",
+        "label": "Company car"
+       }
+      ]
+     }
+    ],
+    "values": {
+     "trip_keyword": "Dienstreise",
+     "trip_distance_rule": false,
+     "trip_distance_km": 30,
+     "trip_position_source": "person"
+    },
+    "description": "Start is leaving the home zone, end is the return."
+   },
+   {
+    "id": "car_tax.car",
+    "page": "car_tax",
+    "page_title": "Company car & tax",
+    "title": "Company car",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "device_tracker"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "car_tracker",
+      "required": false,
+      "optional": true,
+      "label": "Company car position (optional)",
+      "description": "Arrival and departure of the company car at the office appear in notifications and on the dashboard."
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "odometer_sensor",
+      "required": false,
+      "optional": true,
+      "label": "Odometer sensor"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 500000.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "list_price",
+      "required": true,
+      "label": "Gross list price",
+      "description": "Domestic gross list price at first registration incl. extras."
+     },
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "1",
+         "0_5",
+         "0_25"
+        ],
+        "translation_key": "ev_factor",
+        "multiple": false,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "ev_factor",
+      "required": true,
+      "label": "EV factor",
+      "description": "1 = combustion, 0.5 = hybrid/expensive EV, 0.25 = EV below the price limit.",
+      "options": [
+       {
+        "value": "1",
+        "label": "1 (combustion)"
+       },
+       {
+        "value": "0_5",
+        "label": "0.5"
+       },
+       {
+        "value": "0_25",
+        "label": "0.25"
+       }
+      ]
+     }
+    ],
+    "values": {
+     "list_price": 0,
+     "ev_factor": "1"
+    },
+    "description": "This integration is not a logbook. It only counts office days with the company car for the 0.002 % rule."
+   },
+   {
+    "id": "actions.homeoffice",
+    "page": "actions",
+    "page_title": "Actions per location",
+    "title": "Home office",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_homeoffice_start",
+      "required": false,
+      "optional": true,
+      "label": "Switch on at start"
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_homeoffice_end",
+      "required": false,
+      "optional": true,
+      "label": "Switch off at end"
+     }
+    ],
+    "values": {
+     "actions_homeoffice_start": [
+      "light.buero"
+     ]
+    }
+   },
+   {
+    "id": "actions.office",
+    "page": "actions",
+    "page_title": "Actions per location",
+    "title": "Office",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_office_start",
+      "required": false,
+      "optional": true,
+      "label": "Switch on at start"
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_office_end",
+      "required": false,
+      "optional": true,
+      "label": "Switch off at end"
+     }
+    ],
+    "values": {}
+   },
+   {
+    "id": "actions.business_trip",
+    "page": "actions",
+    "page_title": "Actions per location",
+    "title": "Business trip",
+    "fields": [
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_business_trip_start",
+      "required": false,
+      "optional": true,
+      "label": "Switch on at start"
+     },
+     {
+      "selector": {
+       "entity": {
+        "domain": [
+         "light",
+         "switch",
+         "scene",
+         "script",
+         "input_boolean",
+         "fan"
+        ],
+        "multiple": true,
+        "reorder": false
+       }
+      },
+      "name": "actions_business_trip_end",
+      "required": false,
+      "optional": true,
+      "label": "Switch off at end"
+     }
+    ],
+    "values": {}
+   }
+  ],
+  "quick": [
+   {
+    "section": "worktime.target",
+    "name": "daily_target_hours"
+   },
+   {
+    "section": "worktime.workdays",
+    "name": "workdays"
+   },
+   {
+    "section": "worktime.target",
+    "name": "break_auto"
+   },
+   {
+    "section": "general.notifications",
+    "name": "reminder_time"
+   },
+   {
+    "section": "general.notifications",
+    "name": "evening_enabled"
+   },
+   {
+    "section": "general.notifications",
+    "name": "evening_time"
+   }
+  ],
+  "tax_years": [
+   {
+    "id": "tax_year:2025",
+    "year": 2025,
+    "title": "Tax parameters 2025",
+    "description": "Defaults come from the central parameter file; changes apply to 2025 only. An aid, not tax advice.",
+    "fields": [
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "home_office_rate",
+      "required": true,
+      "label": "Home office allowance per day"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "home_office_max_days",
+      "required": true,
+      "label": "Maximum days"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_first_20_km",
+      "required": true,
+      "label": "Commuting allowance per km (km 1–20)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_from_21_km",
+      "required": true,
+      "label": "Commuting allowance per km (from km 21)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "flat_rate_percent",
+      "required": true,
+      "label": "Company car flat rate (% per km and month)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "single_trip_percent",
+      "required": true,
+      "label": "Company car single valuation (% per km and trip)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "single_trip_max_trips",
+      "required": true,
+      "label": "Maximum trips"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 12.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "car_months",
+      "required": true,
+      "label": "Months with company car"
+     }
+    ],
+    "values": {
+     "home_office_rate": 6.0,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.3,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "defaults": {
+     "home_office_rate": 6.0,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.3,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "custom": false
+   },
+   {
+    "id": "tax_year:2026",
+    "year": 2026,
+    "title": "Tax parameters 2026",
+    "description": "Defaults come from the central parameter file; changes apply to 2026 only. An aid, not tax advice.",
+    "fields": [
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "home_office_rate",
+      "required": true,
+      "label": "Home office allowance per day"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "home_office_max_days",
+      "required": true,
+      "label": "Maximum days"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_first_20_km",
+      "required": true,
+      "label": "Commuting allowance per km (km 1–20)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 5.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "commute_rate_from_21_km",
+      "required": true,
+      "label": "Commuting allowance per km (from km 21)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "flat_rate_percent",
+      "required": true,
+      "label": "Company car flat rate (% per km and month)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.001,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "single_trip_percent",
+      "required": true,
+      "label": "Company car single valuation (% per km and trip)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 366.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "single_trip_max_trips",
+      "required": true,
+      "label": "Maximum trips"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 12.0,
+        "step": 1.0,
+        "mode": "box"
+       }
+      },
+      "name": "car_months",
+      "required": true,
+      "label": "Months with company car"
+     }
+    ],
+    "values": {
+     "home_office_rate": 6.5,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.38,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "defaults": {
+     "home_office_rate": 6.0,
+     "home_office_max_days": 210,
+     "commute_rate_first_20_km": 0.38,
+     "commute_rate_from_21_km": 0.38,
+     "flat_rate_percent": 0.03,
+     "single_trip_percent": 0.002,
+     "single_trip_max_trips": 180,
+     "car_months": 12
+    },
+    "custom": true
+   }
+  ],
+  "live": {
+   "notify_services": [
+    "notify.mobile_app_iphone"
+   ],
+   "laptop": {
+    "entity_id": "device_tracker.laptop",
+    "state": "home",
+    "since": "2026-03-02T07:12:00+00:00"
+   },
+   "office_zone": {
+    "entity_id": "zone.buero",
+    "exists": true,
+    "person_state": "home",
+    "inside": false
+   },
+   "target_reached": "2026-03-02T16:30:00+01:00"
+  },
+  "dashboard_path": "/arbeitszeit-steuer/0"
+ }
+}
