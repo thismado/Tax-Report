@@ -63,6 +63,7 @@
     "step": {
       "init": {
         "title": "Was möchtest du ändern?",
+        "description": "Bequemer geht es im Dashboard auf der Seite [Einstellungen]({settings_url}): alle Werte auf einen Blick, direkt änderbar.",
         "menu_options": {
           "general": "Allgemein",
           "worktime": "Arbeitszeit & Arbeitstage",

@@ -13,7 +13,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .assistant import SuggestionAssistant
-from .cards import async_setup_cards
+from .cards import async_reload_notice, async_setup_cards
 from .const import DOMAIN, LIVE_KEYS, SIGNAL_SETTINGS
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .dashboard import async_check_settings_view, async_ensure_dashboard
@@ -59,7 +59,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     # first setup: create the dashboard once; afterwards it belongs to the user
-    if await async_ensure_dashboard(hass, coordinator.storage.state):
+    state = coordinator.storage.state
+    dashboard_created = await async_ensure_dashboard(hass, state)
+    if async_reload_notice(hass, state) or dashboard_created:
         await coordinator.storage.async_save_state()
     await async_check_settings_view(hass, coordinator.storage.state)
     async_dispatcher_send(hass, SIGNAL_SETTINGS)

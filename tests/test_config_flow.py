@@ -104,6 +104,9 @@ async def test_options_menu_has_five_pages(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"] == ["general", "worktime", "detection", "car_tax", "actions"]
+    assert result["description_placeholders"] == {
+        "settings_url": "/arbeitszeit-steuer/einstellungen"
+    }
     expected = {
         "general": ["person", "notifications", "dashboard"],
         "worktime": ["target", "workdays", "absence"],

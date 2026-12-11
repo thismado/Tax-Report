@@ -66,6 +66,7 @@ from .const import (
     conf_actions_end,
     conf_actions_start,
 )
+from .dashboard import DASHBOARD_URL_PATH, SETTINGS_VIEW_PATH
 from .logic.breaks import work_needed_for_target
 from .logic.time_input import format_hhmm
 from .settings import Settings
@@ -518,8 +519,14 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
         return {**DEFAULT_OPTIONS, **self.config_entry.options}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Menu."""
-        return self.async_show_menu(step_id="init", menu_options=list(PAGES))
+        """Menu, with a link to the settings page of the dashboard."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=list(PAGES),
+            description_placeholders={
+                "settings_url": f"/{DASHBOARD_URL_PATH}/{SETTINGS_VIEW_PATH}"
+            },
+        )
 
     def _page_schema(self, step_id: str) -> vol.Schema:
         return vol.Schema(

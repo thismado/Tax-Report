@@ -63,6 +63,7 @@
     "step": {
       "init": {
         "title": "What do you want to change?",
+        "description": "Easier on the dashboard page [Settings]({settings_url}): all values at a glance, changed in place.",
         "menu_options": {
           "general": "General",
           "worktime": "Working time & working days",
