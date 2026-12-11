@@ -101,6 +101,14 @@ async def test_summary_sensor(
     assert "kurzstatus" not in UNRECORDED
 
 
+async def test_english_entity_id(hass: HomeAssistant, setup_integration: SetupIntegration) -> None:
+    """The ID named in docs/companion-app.md for English installations."""
+    hass.config.language = "en"
+    await setup_integration()
+    assert _summary_entity(hass) == "sensor.working_time_short_status"
+    assert hass.states.get("sensor.working_time_short_status").state == "Not clocked in"
+
+
 async def test_status_info_english_and_special_days(
     hass: HomeAssistant, setup_integration: SetupIntegration, freezer: FrozenDateTimeFactory
 ) -> None:

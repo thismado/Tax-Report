@@ -28,6 +28,7 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - [Erkennung und Vorschläge](#erkennung-und-vorschläge)
 - [Benachrichtigungen](#benachrichtigungen)
 - [Apple Home](#apple-home)
+- [Companion-App: Widgets, Watch, CarPlay, Siri](#companion-app-widgets-watch-carplay-siri)
 - [Dashboard](#dashboard)
 - [Arbeitszeit, Pausen und Saldo](#arbeitszeit-pausen-und-saldo)
 - [Tagestyp, Feiertage und Abwesenheit](#tagestyp-feiertage-und-abwesenheit)
@@ -71,6 +72,10 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
   direkt änderbar. Die wichtigsten (Tagessoll, Arbeitstage, Pausenabzug,
   „Vergessen?“, Abendfrage) gibt es auch als Entitäten, z. B. für
   Automationen; sie wirken sofort, ohne Neuladen der Integration.
+- **Companion-App**: Auf Wunsch legt die Integration Skripte zum Stempeln an,
+  für Widgets, Kontrollzentrum, Action-Button, Apple Watch, CarPlay und Siri.
+  Jeder Stempel wird bestätigt. Der Sensor „Kurzstatus“ liefert fertige
+  Textzeilen für Widgets und Komplikationen.
 - **Export** als CSV (Numbers/Excel) und **Import** der CSV-Dateien des alten
   YAML-Pakets.
 - Append-only-Journal: Korrekturen überschreiben nichts, das Original bleibt
@@ -164,6 +169,7 @@ trotzdem (siehe [Dashboard](#dashboard)).
 | `sensor.arbeitszeit_aktuelle_sitzung` | Start der laufenden Sitzung |
 | `sensor.arbeitszeit_soll_erreicht_um` | Uhrzeit, zu der das Tagessoll inkl. Pause erreicht ist |
 | `sensor.arbeitszeit_offene_vorschlage` | Anzahl offener Vorschläge; Attribut `vorschlaege` |
+| `sensor.arbeitszeit_kurzstatus` | Kurzer Text wie „Büro · 3:55“; Attribute mit drei Zeilen und Fortschritt für Widgets (siehe [Companion-App](docs/companion-app.md#werte-des-kurzstatus)) |
 | `binary_sensor.arbeitszeit_heute_arbeitstag` | Heute Arbeitstag; Attribute Grund, Feiertag, Abwesenheit |
 | `binary_sensor.arbeitszeit_ausstempeln_vergessen` | Sitzung läuft zu lange |
 
@@ -316,6 +322,27 @@ Einrichtung:
 
 Apple Home und die Zonen-Erkennung können parallel laufen. Startet Apple Home
 die Sitzung, wird der passende offene Vorschlag hinfällig.
+
+## Companion-App: Widgets, Watch, CarPlay, Siri
+
+Ohne Dashboard stempeln und die Arbeitszeit sehen, mit der Companion-App:
+
+1. **Skripte anlegen** (einmal, nur auf Wunsch): Entwicklerwerkzeuge →
+   Aktionen → **Arbeitszeit & Steuer: Skripte für die Companion-App anlegen**.
+   Das legt fünf Skripte an: „Arbeitszeit: Homeoffice“, „… Büro“,
+   „… Dienstreise“, „… Feierabend“ und „… Status“. Vorhandene Skripte bleiben
+   unverändert.
+2. **Skripte auf die Geräte legen**: als Widget, im Kontrollzentrum, auf dem
+   Action-Button, auf der Apple Watch, in CarPlay oder als Siri-Kurzbefehl.
+   Jedes Stempeln wird per Benachrichtigung bestätigt („Büro ab 08:05
+   gestempelt“).
+3. **Status anzeigen**: Der Sensor „Kurzstatus“ hat drei fertige Zeilen
+   („Büro seit 08:05“, „Heute 3:55 von 8:00 h“, „Soll erreicht um 16:35“) und
+   einen Fortschritt von 0 bis 1. Damit lassen sich Widgets, Komplikationen
+   und Siri füttern.
+
+Die Schritte je Gerät und alle Vorlagen zum Kopieren stehen in
+**[docs/companion-app.md](docs/companion-app.md)**.
 
 ## Dashboard
 
@@ -487,8 +514,8 @@ Benachrichtigungen.
 
 | Service | Zweck | Beispiel |
 | --- | --- | --- |
-| `arbeitszeit_steuer.start` | Einstempeln (beendet eine Sitzung an anderem Ort) | `ort: office`, `zeitpunkt: "7:55"` |
-| `arbeitszeit_steuer.stop` | Ausstempeln | `zeitpunkt: "16:30"` |
+| `arbeitszeit_steuer.start` | Einstempeln (beendet eine Sitzung an anderem Ort); `rueckmeldung: true` bestätigt per Benachrichtigung | `ort: office`, `zeitpunkt: "7:55"` |
+| `arbeitszeit_steuer.stop` | Ausstempeln; mit `rueckmeldung: true` Bestätigung und ohne laufende Sitzung „Nicht eingestempelt“ statt Fehler | `zeitpunkt: "16:30"` |
 | `arbeitszeit_steuer.set_tagestyp` | Tagestyp, auch rückwirkend; Rad statt Dienstwagen | `datum: 2026-03-02`, `typ: vacation` / `dienstwagen_genutzt: nein` |
 | `arbeitszeit_steuer.correct_session` | Sitzung nachtragen, ändern (`sitzung_id`) oder löschen (`loeschen: true`); die laufende Sitzung wird dabei verworfen | `datum`, `start`, `ende`, `ort`, `begruendung` |
 | `arbeitszeit_steuer.add_pause` | Pause als Zeitraum oder Dauer nachtragen oder löschen (`pause_id`, `loeschen: true`) | `start: "12:00"`, `ende: "12:40"` oder `dauer: 30` |
@@ -496,6 +523,8 @@ Benachrichtigungen.
 | `arbeitszeit_steuer.export` | CSV-Export | `von: 2026-01-01`, `bis: 2026-12-31` |
 | `arbeitszeit_steuer.import_csv` | Altdaten aus dem YAML-Paket | `datei: sitzungen.csv` |
 | `arbeitszeit_steuer.create_dashboard` | Dashboard neu anlegen oder nur die Konfiguration zurückgeben | `url_path: arbeitszeit-steuer`, `nur_konfiguration: true` |
+| `arbeitszeit_steuer.status` | Heutiger Status als Antwort (Werte des Kurzstatus) und als Benachrichtigung | `benachrichtigen: false` |
+| `arbeitszeit_steuer.create_scripts` | Skripte für die Companion-App in `scripts.yaml` anlegen oder nur zurückgeben | `nur_konfiguration: true` |
 
 Mögliche Antworten für `respond_suggestion`: `confirm`, `minus_15`,
 `plus_15`, `pause`, `finished`, `stop_now`, `no_car`, `ignore`, `homeoffice`,
