@@ -183,6 +183,19 @@ async def test_start_stop_feedback(
     await hass.async_block_till_done()
     assert len(calls) == count + 1
 
+    freezer.move_to(datetime(2026, 3, 2, 16, 50, tzinfo=TZ))
+    await hass.services.async_call(DOMAIN, "stop", {}, blocking=True)
+
+    # Started and stopped in the same minute: no journal entry; the time comes
+    # from the stop, not from the earlier home office session (16:50)
+    freezer.move_to(datetime(2026, 3, 2, 17, 10, tzinfo=TZ))
+    for service, data in (("start", {"ort": "homeoffice"}), ("stop", {})):
+        await hass.services.async_call(
+            DOMAIN, service, {**data, "rueckmeldung": True}, blocking=True
+        )
+        await hass.async_block_till_done()
+    assert calls[-1].data["title"] == "Feierabend 17:10 gestempelt"
+
 
 async def test_status_service(
     hass: HomeAssistant, setup_integration: SetupIntegration, freezer: FrozenDateTimeFactory

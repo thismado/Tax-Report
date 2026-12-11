@@ -828,7 +828,7 @@
       "message": "Das Dashboard konnte nicht angelegt werden: {error}"
     },
     "scripts_not_loaded": {
-      "message": "Skripte sind in Home Assistant nicht eingerichtet (fehlt „script: !include scripts.yaml“ in der configuration.yaml?). Mit „Nur Konfiguration“ gibt es die Skripte zum Kopieren."
+      "message": "Die Skript-Integration von Home Assistant ist nicht geladen (z. B. im Wiederherstellungsmodus). Mit „Nur Konfiguration“ gibt es die Skripte zum Kopieren."
     },
     "scripts_file_unreadable": {
       "message": "Die Datei scripts.yaml konnte nicht gelesen werden: {error}. Mit „Nur Konfiguration“ gibt es die Skripte zum Kopieren."

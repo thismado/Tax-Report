@@ -180,7 +180,10 @@ async def _stop(call: ServiceCall) -> ServiceResponse:
         return {"sitzungen": []}
     entries = await coordinator.async_stop(call.data.get(ATTR_TIME), Source.SERVICE)
     if feedback and current is not None:
-        await coordinator.assistant.async_stamp_feedback("stop", current.location, Source.SERVICE)
+        end = entries[-1].end if entries else None
+        await coordinator.assistant.async_stamp_feedback(
+            "stop", current.location, Source.SERVICE, end
+        )
     return {"sitzungen": [e.id for e in entries]}
 
 

@@ -948,9 +948,17 @@ class SuggestionAssistant:
     # Feedback for direct stamps
     # ------------------------------------------------------------------
     async def async_stamp_feedback(
-        self, event: str, location: Location, source: Source = Source.APPLE_HOME
+        self,
+        event: str,
+        location: Location,
+        source: Source = Source.APPLE_HOME,
+        at: datetime | None = None,
     ) -> None:
-        """Info after a direct stamp (Apple Home switch or script, with car times)."""
+        """Info after a direct stamp (Apple Home switch or script, with car times).
+
+        ``at`` is the stop time (default: now). A session that started and
+        stopped within the same minute leaves no journal entry to read it from.
+        """
         data = self.coordinator.data
         loc = LOCATION_LABELS[location]
         car = self.coordinator.settings.get(CONF_CAR_TRACKER)
@@ -965,9 +973,7 @@ class SuggestionAssistant:
                 message += " " + self._car_arrival_text()
         else:
             summary = data.today
-            spans = [s for s in summary.sessions if s.location == location]
-            last = spans[-1] if spans else None
-            title = f"Feierabend {clock(last.end if last else None)} gestempelt"
+            title = f"Feierabend {clock(at or dt_util.now())} gestempelt"
             hours = format_hours_de(summary.net_minutes)
             message = f"{via} · heute {hours}."
             if location == Location.OFFICE and car:

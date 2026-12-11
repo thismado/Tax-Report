@@ -828,7 +828,7 @@
       "message": "The dashboard could not be created: {error}"
     },
     "scripts_not_loaded": {
-      "message": "Scripts are not set up in Home Assistant (is \"script: !include scripts.yaml\" missing in configuration.yaml?). With \"Configuration only\" you get the scripts to copy."
+      "message": "Home Assistant's script integration is not loaded (for example in recovery mode). With \"Configuration only\" you get the scripts to copy."
     },
     "scripts_file_unreadable": {
       "message": "The file scripts.yaml could not be read: {error}. With \"Configuration only\" you get the scripts to copy."

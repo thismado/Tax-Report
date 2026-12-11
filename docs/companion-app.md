@@ -91,12 +91,17 @@ Beim Anlegen gilt:
 - Du kannst die Skripte danach frei bearbeiten (Einstellungen → Automationen &
   Szenen → Skripte), z. B. Symbol oder Namen ändern.
 
-Steht in deiner `configuration.yaml` kein `script: !include scripts.yaml`,
-legt die Aktion nichts an und meldet das. Dann gibt es zwei Wege:
+Fehlt in deiner `configuration.yaml` die Zeile `script: !include scripts.yaml`
+(neue Installationen haben sie), stehen die Skripte danach zwar in
+`scripts.yaml`, Home Assistant lädt sie aber nicht. Die Aktion meldet das.
+Dann gibt es zwei Wege:
 
-- Die Zeile in der `configuration.yaml` ergänzen und Home Assistant neu starten.
-- Die Aktion mit **Nur Konfiguration** (`nur_konfiguration: true`) ausführen
-  und die Skripte aus der Antwort im Skript-Editor (YAML-Modus) einfügen.
+- Die Zeile in der `configuration.yaml` ergänzen und Home Assistant neu
+  starten. Die Skripte sind danach da.
+- Liegen deine Skripte woanders (z. B. `!include_dir_merge_named`), die Aktion
+  mit **Nur Konfiguration** (`nur_konfiguration: true`) ausführen und die
+  Skripte aus der Antwort dort einfügen. Die Einträge in `scripts.yaml` kannst
+  du löschen.
 
 ### 3. In der App aktualisieren
 
