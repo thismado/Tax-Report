@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -114,7 +114,7 @@ _TEXT = selector.TextSelector()
 _BOOL = selector.BooleanSelector()
 
 
-def _notify_services(hass: HomeAssistant) -> list[str]:
+def notify_services(hass: HomeAssistant) -> list[str]:
     """Notify services of the companion app."""
     services = hass.services.async_services_for_domain("notify")
     return sorted(f"notify.{name}" for name in services if name.startswith("mobile_app_"))
@@ -147,7 +147,7 @@ def _notification_schema(hass: HomeAssistant) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_NOTIFY_SERVICE): _select(
-                _notify_services(hass), "notify_service", custom=True
+                notify_services(hass), "notify_service", custom=True
             ),
             vol.Required(CONF_REMINDER_TIME): _TIME,
             vol.Required(CONF_FORGOTTEN_HOURS): _number(1, 24, 0.5, "h"),
@@ -188,7 +188,7 @@ def _workday_schema() -> vol.Schema:
     return vol.Schema({**_workdays_schema().schema, **_absence_schema().schema})
 
 
-def _worktime_schema() -> vol.Schema:
+def worktime_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_DAILY_TARGET_HOURS): _number(0, 12, 0.25, "h"),
@@ -261,7 +261,7 @@ def _tax_select_schema() -> vol.Schema:
     return vol.Schema({vol.Optional(CONF_TAX_YEAR): _select(years, "tax_year")})
 
 
-def _tax_year_schema() -> vol.Schema:
+def tax_year_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Required("home_office_rate"): _number(0, 100, 0.01, "€"),
@@ -338,7 +338,7 @@ class ArbeitszeitConfigFlow(ConfigFlow, domain=DOMAIN):
             _apply(self._options, schema, user_input)
             return await self.async_step_workday()
         suggested = dict(self._options)
-        if not suggested.get(CONF_NOTIFY_SERVICE) and (services := _notify_services(self.hass)):
+        if not suggested.get(CONF_NOTIFY_SERVICE) and (services := notify_services(self.hass)):
             suggested[CONF_NOTIFY_SERVICE] = services[0]
         return self.async_show_form(
             step_id="notifications",
@@ -391,7 +391,7 @@ PAGES: Final[dict[str, tuple[_Section, ...]]] = {
         _Section("dashboard", lambda _: _dashboard_schema()),
     ),
     "worktime": (
-        _Section("target", lambda _: _worktime_schema(), collapsed=False),
+        _Section("target", lambda _: worktime_schema(), collapsed=False),
         _Section("workdays", lambda _: _workdays_schema()),
         _Section("absence", lambda _: _absence_schema()),
     ),
@@ -409,6 +409,100 @@ PAGES: Final[dict[str, tuple[_Section, ...]]] = {
         for location in Location
     ),
 }
+
+
+# ---------------------------------------------------------------------------
+# Validation (shared by the options flow and the settings page)
+# ---------------------------------------------------------------------------
+def find_section(page: str, key: str) -> _Section | None:
+    """The stored section ``key`` of ``page``."""
+    for item in PAGES.get(page, ()):
+        if item.key == key and item.store:
+            return item
+    return None
+
+
+def check_section(key: str, values: Mapping[str, Any]) -> dict[str, str]:
+    """Checks beyond the schema of a section: field → error key."""
+    if key == "workdays" and not values.get(CONF_WORKDAYS):
+        return {CONF_WORKDAYS: "no_workdays"}
+    return {}
+
+
+def _schema_errors(schema: vol.Schema, values: dict[str, Any]) -> tuple[dict[str, Any], dict]:
+    try:
+        return schema(values), {}
+    except vol.Invalid as err:
+        errors: dict[str, str] = {}
+        for error in err.errors if isinstance(err, vol.MultipleInvalid) else [err]:
+            field = str(error.path[0]) if error.path else "base"
+            errors.setdefault(field, "invalid_value")
+        return values, errors
+
+
+def _cleaned(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Drop cleared fields (``None`` or empty text)."""
+    return {k: v for k, v in values.items() if v is not None and v != ""}
+
+
+def validate_section(
+    hass: HomeAssistant,
+    page: str,
+    key: str,
+    values: Mapping[str, Any],
+    options: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Validate the complete values of a section.
+
+    Returns the new options, or the unchanged options and the errors per field.
+    """
+    item = find_section(page, key)
+    if item is None:
+        return dict(options), {"base": "unknown_section"}
+    schema = item.schema(hass)
+    validated, errors = _schema_errors(schema, _cleaned(values))
+    errors = errors or check_section(key, validated)
+    if errors:
+        return dict(options), errors
+    new = dict(options)
+    _apply(new, schema, validated)
+    return new, {}
+
+
+def tax_year_values(options: Mapping[str, Any], year: int) -> dict[str, Any]:
+    """Tax parameters of ``year`` with the user's changes."""
+    params = get_tax_parameters(year, options.get(CONF_TAX_OVERRIDES) or {})
+    return {key: getattr(params, key) for key in OVERRIDABLE_FIELDS}
+
+
+def apply_tax_year(
+    options: Mapping[str, Any], year: int, values: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Options with the tax parameters of ``year``; only differences are stored."""
+    overrides: dict[str, dict[str, Any]] = {
+        k: dict(v) for k, v in (options.get(CONF_TAX_OVERRIDES) or {}).items()
+    }
+    defaults = default_parameters(year)
+    changed = {
+        key: values[key]
+        for key in OVERRIDABLE_FIELDS
+        if key in values and float(values[key]) != float(getattr(defaults, key))
+    }
+    if changed:
+        overrides[str(year)] = changed
+    else:
+        overrides.pop(str(year), None)
+    return {**options, CONF_TAX_OVERRIDES: overrides}
+
+
+def validate_tax_year(
+    options: Mapping[str, Any], year: int, values: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Validate the complete tax parameters of ``year`` (see ``validate_section``)."""
+    validated, errors = _schema_errors(tax_year_schema(), _cleaned(values))
+    if errors:
+        return dict(options), errors
+    return apply_tax_year(options, year, validated), {}
 
 
 class ArbeitszeitOptionsFlow(OptionsFlow):
@@ -445,6 +539,13 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
                 _apply(options, item.schema(self.hass), user_input.get(item.key) or {})
         return options
 
+    def _page_errors(self, step_id: str, user_input: dict[str, Any]) -> dict[str, str]:
+        """Errors of the checks beyond the schema (shown at the top of the page)."""
+        for item in PAGES[step_id]:
+            if errors := check_section(item.key, user_input.get(item.key) or {}):
+                return {"base": next(iter(errors.values()))}
+        return {}
+
     def _show_page(
         self,
         step_id: str,
@@ -475,9 +576,8 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
         """Daily target, breaks, working days and absences."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            if not (user_input.get("workdays") or {}).get(CONF_WORKDAYS):
-                errors["base"] = "no_workdays"
-            else:
+            errors = self._page_errors("worktime", user_input)
+            if not errors:
                 return self.async_create_entry(data=self._page_options("worktime", user_input))
         return self._show_page(
             "worktime",
@@ -527,27 +627,12 @@ class ArbeitszeitOptionsFlow(OptionsFlow):
         """Tax parameters of the selected year."""
         year = self._tax_year or dt_util.now().year
         base = self._pending if self._pending is not None else self._current
-        overrides: dict[str, dict[str, Any]] = {
-            k: dict(v) for k, v in (base.get(CONF_TAX_OVERRIDES) or {}).items()
-        }
         if user_input is not None:
-            defaults = default_parameters(year)
-            changed = {
-                key: user_input[key]
-                for key in OVERRIDABLE_FIELDS
-                if key in user_input and float(user_input[key]) != float(getattr(defaults, key))
-            }
-            if changed:
-                overrides[str(year)] = changed
-            else:
-                overrides.pop(str(year), None)
-            options = dict(base)
-            options[CONF_TAX_OVERRIDES] = overrides
-            return self.async_create_entry(data=options)
-        params = get_tax_parameters(year, overrides)
-        values = {key: getattr(params, key) for key in OVERRIDABLE_FIELDS}
+            return self.async_create_entry(data=apply_tax_year(base, year, user_input))
         return self.async_show_form(
             step_id="tax_year",
-            data_schema=self.add_suggested_values_to_schema(_tax_year_schema(), values),
+            data_schema=self.add_suggested_values_to_schema(
+                tax_year_schema(), tax_year_values(base, year)
+            ),
             description_placeholders={"year": str(year)},
         )

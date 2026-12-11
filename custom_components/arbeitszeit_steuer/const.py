@@ -212,3 +212,5 @@ EVENT_NOTIFICATION_ACTION: Final = "mobile_app_notification_action"
 
 # Signal sent through the dispatcher when the data changed
 SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
+# the options changed (sent after applying them live or after a reload)
+SIGNAL_SETTINGS: Final = f"{DOMAIN}_settings"

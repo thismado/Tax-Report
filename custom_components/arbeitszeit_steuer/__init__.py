@@ -9,15 +9,17 @@ from __future__ import annotations
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .assistant import SuggestionAssistant
 from .cards import async_setup_cards
-from .const import DOMAIN, LIVE_KEYS
+from .const import DOMAIN, LIVE_KEYS, SIGNAL_SETTINGS
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .dashboard import async_ensure_dashboard
 from .detectors import Detectors
 from .services import async_setup_services
+from .settings_page import async_setup_settings_websocket
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -36,6 +38,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the services, the cards and their WebSocket commands."""
     async_setup_services(hass)
     async_setup_websocket(hass)
+    async_setup_settings_websocket(hass)
     await async_setup_cards(hass)
     return True
 
@@ -58,6 +61,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     # first setup: create the dashboard once; afterwards it belongs to the user
     if await async_ensure_dashboard(hass, coordinator.storage.state):
         await coordinator.storage.async_save_state()
+    async_dispatcher_send(hass, SIGNAL_SETTINGS)
     return True
 
 
@@ -72,5 +76,6 @@ async def _async_update_listener(hass: HomeAssistant, entry: ArbeitszeitConfigEn
     if changed is not None and changed <= LIVE_KEYS:
         if changed:
             entry.runtime_data.async_reconfigure()
+            async_dispatcher_send(hass, SIGNAL_SETTINGS)
         return
     await hass.config_entries.async_reload(entry.entry_id)

@@ -55,6 +55,25 @@ def _changed_at(state: State) -> datetime:
     return floor_minute(state.last_changed)
 
 
+def in_zone(hass: HomeAssistant, state: State | None, zone_entity: str | None) -> bool:
+    """Whether a person or tracker state is in the zone (by name or position)."""
+    if state is None or not zone_entity or state.state in _IGNORED_STATES:
+        return False
+    zone = hass.states.get(zone_entity)
+    if zone is None:
+        return False
+    names = {zone.name.lower(), zone_entity.split(".", 1)[1].lower()}
+    if state.state.lower() in names:
+        return True
+    lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
+    zlat, zlon = zone.attributes.get("latitude"), zone.attributes.get("longitude")
+    radius = zone.attributes.get("radius")
+    if None in (lat, lon, zlat, zlon, radius):
+        return False
+    meters = distance(float(lat), float(lon), float(zlat), float(zlon))
+    return meters is not None and meters <= float(radius)
+
+
 class Detectors:
     """All detectors of one config entry."""
 
@@ -95,21 +114,7 @@ class Detectors:
     # Helpers
     # ------------------------------------------------------------------
     def _in_zone(self, state: State | None, zone_entity: str | None) -> bool:
-        if state is None or not zone_entity or state.state in _IGNORED_STATES:
-            return False
-        zone = self.hass.states.get(zone_entity)
-        if zone is None:
-            return False
-        names = {zone.name.lower(), zone_entity.split(".", 1)[1].lower()}
-        if state.state.lower() in names:
-            return True
-        lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
-        zlat, zlon = zone.attributes.get("latitude"), zone.attributes.get("longitude")
-        radius = zone.attributes.get("radius")
-        if None in (lat, lon, zlat, zlon, radius):
-            return False
-        meters = distance(float(lat), float(lon), float(zlat), float(zlon))
-        return meters is not None and meters <= float(radius)
+        return in_zone(self.hass, state, zone_entity)
 
     def _today(self) -> date:
         return dt_util.now().date()

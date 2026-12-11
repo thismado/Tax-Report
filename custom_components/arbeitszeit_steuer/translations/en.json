@@ -274,7 +274,9 @@
       }
     },
     "error": {
-      "no_workdays": "Select at least one working day."
+      "no_workdays": "Select at least one working day.",
+      "invalid_value": "Invalid value.",
+      "unknown_section": "Unknown section."
     }
   },
   "selector": {
