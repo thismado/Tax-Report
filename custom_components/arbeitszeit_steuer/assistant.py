@@ -142,6 +142,7 @@ class SuggestionAssistant:
         self.hass = hass
         self.coordinator = coordinator
         self._timers: dict[str, CALLBACK_TYPE] = {}
+        self._evening_unsub: CALLBACK_TYPE | None = None
         self._forgotten_running = False
 
     # ------------------------------------------------------------------
@@ -150,7 +151,6 @@ class SuggestionAssistant:
     async def async_setup(self) -> None:
         """Register listeners and timers."""
         entry = self.coordinator.config_entry
-        settings = self.coordinator.settings
         entry.async_on_unload(
             self.hass.bus.async_listen(EVENT_NOTIFICATION_ACTION, self._handle_action_event)
         )
@@ -159,27 +159,37 @@ class SuggestionAssistant:
         entry.async_on_unload(
             async_track_time_change(self.hass, self._async_midnight, hour=0, minute=0, second=5)
         )
-        if settings.get(CONF_EVENING_ENABLED):
-            evening = parse_clock(settings.get(CONF_EVENING_TIME), dt_util.now().time())
-            entry.async_on_unload(
-                async_track_time_change(
-                    self.hass,
-                    self._async_evening,
-                    hour=evening.hour,
-                    minute=evening.minute,
-                    second=0,
-                )
-            )
+        self.async_reschedule()
         entry.async_on_unload(self._cancel_timers)
         await self._async_expire_old()
         for suggestion in self.open_suggestions():
             self._schedule_reminder(suggestion)
 
     @callback
+    def async_reschedule(self) -> None:
+        """(Re)register the evening check at the configured time."""
+        if self._evening_unsub is not None:
+            self._evening_unsub()
+            self._evening_unsub = None
+        settings = self.coordinator.settings
+        if settings.get(CONF_EVENING_ENABLED):
+            evening = parse_clock(settings.get(CONF_EVENING_TIME), dt_util.now().time())
+            self._evening_unsub = async_track_time_change(
+                self.hass,
+                self._async_evening,
+                hour=evening.hour,
+                minute=evening.minute,
+                second=0,
+            )
+
+    @callback
     def _cancel_timers(self) -> None:
         for cancel in self._timers.values():
             cancel()
         self._timers.clear()
+        if self._evening_unsub is not None:
+            self._evening_unsub()
+            self._evening_unsub = None
 
     # ------------------------------------------------------------------
     # Storage helpers

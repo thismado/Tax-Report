@@ -159,6 +159,18 @@ POSITION_SOURCE_CAR: Final = "car"
 
 WEEKDAYS: Final = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
+# Options with a setting entity; changing only these needs no reload
+LIVE_KEYS: Final = frozenset(
+    {
+        CONF_DAILY_TARGET_HOURS,
+        CONF_WORKDAYS,
+        CONF_BREAK_AUTO,
+        CONF_REMINDER_TIME,
+        CONF_EVENING_ENABLED,
+        CONF_EVENING_TIME,
+    }
+)
+
 # default of version 0.1 (YAML example dashboard), replaced by the created one
 OLD_DEFAULT_DASHBOARD_PATH: Final = "/dashboard-arbeitszeit/0"
 
@@ -200,3 +212,5 @@ EVENT_NOTIFICATION_ACTION: Final = "mobile_app_notification_action"
 
 # Signal sent through the dispatcher when the data changed
 SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
+# the options changed (sent after applying them live or after a reload)
+SIGNAL_SETTINGS: Final = f"{DOMAIN}_settings"

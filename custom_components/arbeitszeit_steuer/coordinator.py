@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 import logging
@@ -26,7 +26,7 @@ from .const import (
     Source,
 )
 from .ledger import DaySummary, Ledger, YearCounts, target_for_day
-from .logic.breaks import work_needed_for_target
+from .logic.breaks import BreakRule, work_needed_for_target
 from .logic.split import combine_local, floor_minute, minutes_between, split_at_midnight
 from .logic.tax import TaxInput, TaxResult, compute_tax
 from .models import (
@@ -43,7 +43,7 @@ from .models import (
     SuggestionStatus,
     VoidEntry,
 )
-from .settings import Settings
+from .settings import Settings, merged_options
 from .storage import ArbeitszeitStorage
 from .tax_params import TaxYearParameters
 from .workday import DayStatus, WorkdayChecker
@@ -126,6 +126,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             update_interval=timedelta(minutes=1),
         )
         self.settings = Settings.from_options(entry.options)
+        # what the running setup was built from (see option_changes)
+        self._applied_options = merged_options(entry.options)
+        self._applied_data = dict(entry.data)
         self.storage = ArbeitszeitStorage(hass)
         self.ledger = Ledger(dt_util.get_default_time_zone())
         self.workday = WorkdayChecker(hass, self)
@@ -227,6 +230,65 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 listener(event, location, at, source)
             except Exception:
                 _LOGGER.exception("Error in session listener")
+
+    # ------------------------------------------------------------------
+    # Options
+    # ------------------------------------------------------------------
+    @callback
+    def option_changes(self) -> set[str] | None:
+        """Option keys changed since the last call (``None``: the entry data changed).
+
+        Options are compared with their defaults, so storing a default is no change.
+        """
+        entry = self.config_entry
+        old_options, old_data = self._applied_options, self._applied_data
+        self._applied_options = merged_options(entry.options)
+        self._applied_data = dict(entry.data)
+        if old_data != self._applied_data:
+            return None
+        return {
+            key
+            for key in old_options.keys() | self._applied_options.keys()
+            if old_options.get(key) != self._applied_options.get(key)
+        }
+
+    @callback
+    def async_reconfigure(self) -> None:
+        """Apply changed settings that need no reload (see ``LIVE_KEYS``)."""
+        self.settings = Settings.from_options(self.config_entry.options)
+        if self.assistant is not None:
+            self.assistant.async_reschedule()
+        self.publish()
+
+    @callback
+    def target_preview(self, changes: Mapping[str, Any]) -> dict[str, Any]:
+        """Today's target with changed (not yet saved) options."""
+        settings = Settings.from_options({**self.config_entry.options, **changes})
+        now = dt_util.now()
+        today = now.date()
+        day_settings = settings.day_settings
+        open_session = self.open_session
+        summary = self.ledger.summarize(today, day_settings, open_session, now)
+        status = self.workday.status(today)
+        target = target_for_day(summary.day_type, status.scheduled, day_settings.target_minutes)
+        reached_at, break_minutes = self._target_reached(
+            summary, target, open_session, now, settings.break_rule
+        )
+        return {
+            "target_minutes": target,
+            "reached_at": reached_at.isoformat() if reached_at else None,
+            "break_minutes": break_minutes,
+            "presence_minutes": work_needed_for_target(
+                settings.target_minutes, 0, settings.break_rule
+            ),
+            "net_minutes": summary.net_minutes,
+        }
+
+    @callback
+    def async_set_options(self, changes: Mapping[str, Any]) -> None:
+        """Store changed options; the update listener applies them."""
+        entry = self.config_entry
+        self.hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
 
     @callback
     def publish(self) -> None:
@@ -874,12 +936,17 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         return TaxSnapshot(year=year, counts=counts, params=params, result=result)
 
     def _target_reached(
-        self, summary: DaySummary, target: int, open_session: OpenSession | None, now: datetime
+        self,
+        summary: DaySummary,
+        target: int,
+        open_session: OpenSession | None,
+        now: datetime,
+        rule: BreakRule | None = None,
     ) -> tuple[datetime | None, int | None]:
         """When the daily target is (or was) reached and the break included."""
         if target <= 0:
             return None, None
-        rule = self.settings.break_rule
+        rule = rule or self.settings.break_rule
         work = summary.work
         needed = work_needed_for_target(target, work.recorded_break_minutes, rule)
         if needed is None:

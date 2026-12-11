@@ -9,24 +9,28 @@ from __future__ import annotations
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .assistant import SuggestionAssistant
-from .cards import async_setup_cards
-from .const import DOMAIN
+from .cards import async_reload_notice, async_setup_cards
+from .const import DOMAIN, LIVE_KEYS, SIGNAL_SETTINGS
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
-from .dashboard import async_ensure_dashboard
+from .dashboard import async_check_settings_view, async_ensure_dashboard
 from .detectors import Detectors
 from .services import async_setup_services
+from .settings_page import async_setup_settings_websocket
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.TIME,
 ]
 
 
@@ -34,6 +38,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the services, the cards and their WebSocket commands."""
     async_setup_services(hass)
     async_setup_websocket(hass)
+    async_setup_settings_websocket(hass)
     await async_setup_cards(hass)
     return True
 
@@ -54,8 +59,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     # first setup: create the dashboard once; afterwards it belongs to the user
-    if await async_ensure_dashboard(hass, coordinator.storage.state):
+    state = coordinator.storage.state
+    dashboard_created = await async_ensure_dashboard(hass, state)
+    if async_reload_notice(hass, state) or dashboard_created:
         await coordinator.storage.async_save_state()
+    await async_check_settings_view(hass, coordinator.storage.state)
+    async_dispatcher_send(hass, SIGNAL_SETTINGS)
     return True
 
 
@@ -65,5 +74,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> None:
-    """Reload after the options changed."""
+    """Apply changed options: settings with an entity live, everything else by a reload."""
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        # A reload is already running (two quick changes); it reads the new options
+        return
+    changed = coordinator.option_changes()
+    if changed is not None and changed <= LIVE_KEYS:
+        if changed:
+            coordinator.async_reconfigure()
+            async_dispatcher_send(hass, SIGNAL_SETTINGS)
+        return
     await hass.config_entries.async_reload(entry.entry_id)

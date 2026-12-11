@@ -63,6 +63,7 @@
     "step": {
       "init": {
         "title": "Was möchtest du ändern?",
+        "description": "Bequemer geht es im Dashboard auf der Seite [Einstellungen]({settings_url}): alle Werte auf einen Blick, direkt änderbar.",
         "menu_options": {
           "general": "Allgemein",
           "worktime": "Arbeitszeit & Arbeitstage",
@@ -274,7 +275,9 @@
       }
     },
     "error": {
-      "no_workdays": "Wähle mindestens einen Arbeitstag."
+      "no_workdays": "Wähle mindestens einen Arbeitstag.",
+      "invalid_value": "Ungültiger Wert.",
+      "unknown_section": "Unbekannter Abschnitt."
     }
   },
   "selector": {
@@ -415,6 +418,46 @@
       },
       "apple_home_business_trip": {
         "name": "Stempel Dienstreise"
+      },
+      "workday_mon": {
+        "name": "Arbeitstag Montag"
+      },
+      "workday_tue": {
+        "name": "Arbeitstag Dienstag"
+      },
+      "workday_wed": {
+        "name": "Arbeitstag Mittwoch"
+      },
+      "workday_thu": {
+        "name": "Arbeitstag Donnerstag"
+      },
+      "workday_fri": {
+        "name": "Arbeitstag Freitag"
+      },
+      "workday_sat": {
+        "name": "Arbeitstag Samstag"
+      },
+      "workday_sun": {
+        "name": "Arbeitstag Sonntag"
+      },
+      "break_auto": {
+        "name": "Automatischer Pausenabzug"
+      },
+      "evening_enabled": {
+        "name": "Abendfrage"
+      }
+    },
+    "number": {
+      "daily_target_hours": {
+        "name": "Tagessoll"
+      }
+    },
+    "time": {
+      "reminder_time": {
+        "name": "„Vergessen?“ um"
+      },
+      "evening_time": {
+        "name": "Abendfrage um"
       }
     },
     "sensor": {
@@ -747,11 +790,28 @@
     "dashboard_exists": {
       "message": "Es gibt schon ein Dashboard unter /{url_path}."
     },
+    "no_workdays": {
+      "message": "Mindestens ein Arbeitstag muss bleiben."
+    },
     "dashboard_failed": {
       "message": "Das Dashboard konnte nicht angelegt werden: {error}"
     }
   },
   "issues": {
+    "settings_view_missing": {
+      "title": "Neue Ansicht „Einstellungen“ für das Dashboard",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ansicht „Einstellungen“ hinzufügen",
+            "description": "Arbeitszeit & Steuer hat jetzt eine Seite mit allen Einstellungen. Soll sie als neue Ansicht an das Dashboard /{url_path} angehängt werden? Deine Ansichten und Karten bleiben unverändert.\n\nLieber nicht? Dann diese Meldung ignorieren. Die Karte „Arbeitszeit: Einstellungen“ lässt sich auch selbst in jedes Dashboard einfügen."
+          }
+        },
+        "abort": {
+          "dashboard_missing": "Das Dashboard /{url_path} gibt es nicht mehr."
+        }
+      }
+    },
     "dashboard_not_created": {
       "title": "Dashboard wurde nicht angelegt",
       "description": "Arbeitszeit & Steuer konnte sein Dashboard nicht anlegen ({error}). Die Karten funktionieren trotzdem.\n\nSo geht es von Hand: Einstellungen → Dashboards → Dashboard hinzufügen → „Neues Dashboard von Grund auf“, Adresse `arbeitszeit-steuer`. Dann unter Entwicklerwerkzeuge → Aktionen `arbeitszeit_steuer.create_dashboard` mit `nur_konfiguration: true` ausführen und die Antwort im Raw-Konfigurationseditor des Dashboards einfügen."

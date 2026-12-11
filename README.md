@@ -1,3 +1,5 @@
+<img src="custom_components/arbeitszeit_steuer/brand/icon.png" alt="" width="96" align="right">
+
 # Tax-Report – Arbeitszeit & Steuer für Home Assistant
 
 [![Validate](https://github.com/thismado/Tax-Report/actions/workflows/validate.yml/badge.svg)](https://github.com/thismado/Tax-Report/actions/workflows/validate.yml)
@@ -33,6 +35,7 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - [Services](#services)
 - [Export und Import](#export-und-import)
 - [Datenhaltung](#datenhaltung)
+- [Fehlerbehebung](#fehlerbehebung)
 - [Entwicklung](#entwicklung)
 - [Skizzen](docs/skizzen/README.md)
 
@@ -64,6 +67,10 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
   jedes Tages bearbeiten, nachtragen, entfernen oder eine laufende Sitzung
   verwerfen, Steuer mit 180-Fahrten-Anzeige. Umbenannte Entitäten stören
   nicht.
+- **Einstellungen** als eigene Seite im Dashboard: alle Werte auf einen Blick,
+  direkt änderbar. Die wichtigsten (Tagessoll, Arbeitstage, Pausenabzug,
+  „Vergessen?“, Abendfrage) gibt es auch als Entitäten, z. B. für
+  Automationen; sie wirken sofort, ohne Neuladen der Integration.
 - **Export** als CSV (Numbers/Excel) und **Import** der CSV-Dateien des alten
   YAML-Pakets.
 - Append-only-Journal: Korrekturen überschreiben nichts, das Original bleibt
@@ -119,8 +126,11 @@ Steuer“.** Der Assistent hat drei Schritte:
 Nach dem letzten Schritt legt die Integration das [Dashboard](#dashboard)
 „Arbeitszeit“ an.
 
-Alles Weitere steht unter **Konfigurieren** (Optionen). Das Menü hat fünf
-Punkte; jede Seite ist in aufklappbare Abschnitte geteilt:
+Alles Weitere stellst du am bequemsten im Dashboard auf der Seite
+**[Einstellungen](#einstellungen-im-dashboard)** ein. Dieselben Einstellungen
+stehen auch unter **Konfigurieren** (Optionen), etwa wenn du das Dashboard
+gelöscht hast. Das Menü hat fünf Punkte; jede Seite ist in aufklappbare
+Abschnitte geteilt:
 
 | Menüpunkt | Abschnitte |
 | --- | --- |
@@ -156,6 +166,17 @@ trotzdem (siehe [Dashboard](#dashboard)).
 | `sensor.arbeitszeit_offene_vorschlage` | Anzahl offener Vorschläge; Attribut `vorschlaege` |
 | `binary_sensor.arbeitszeit_heute_arbeitstag` | Heute Arbeitstag; Attribute Grund, Feiertag, Abwesenheit |
 | `binary_sensor.arbeitszeit_ausstempeln_vergessen` | Sitzung läuft zu lange |
+
+Dazu kommen Einstellungen als Entitäten (Kategorie „Konfiguration“). Sie
+speichern in dieselben Optionen wie der Dialog und wirken sofort:
+
+| Entität | Einstellung |
+| --- | --- |
+| `number.arbeitszeit_tagessoll` | Soll je Arbeitstag (h) |
+| `switch.arbeitszeit_arbeitstag_montag` … `_sonntag` | Arbeitstage; der letzte lässt sich nicht abschalten |
+| `switch.arbeitszeit_automatischer_pausenabzug` | Pausenabzug nach Arbeitszeitgesetz |
+| `time.arbeitszeit_vergessen_um` | Uhrzeit für „Vergessen?“ |
+| `switch.arbeitszeit_abendfrage` / `time.arbeitszeit_abendfrage_um` | Abendfrage „… stimmt das?“ und ihre Uhrzeit |
 
 **Geräte „Steuer laufendes Jahr“ und „Steuer Vorjahr“** (je 12 Sensoren,
 `sensor.steuer_laufendes_jahr_…` bzw. `sensor.steuer_vorjahr_…`):
@@ -300,7 +321,7 @@ die Sitzung, wird der passende offene Vorschlag hinfällig.
 
 ![Dashboard-Skizze](docs/skizzen/05-dashboard.png)
 
-*Skizze aus der Planung; das angelegte Dashboard ist in die Ansichten Heute, Saldo und Steuer aufgeteilt.*
+*Skizze aus der Planung; das angelegte Dashboard ist in die Ansichten Heute, Saldo, Steuer und Einstellungen aufgeteilt.*
 
 Beim ersten Einrichten legt die Integration das Dashboard **„Arbeitszeit“**
 an (Seitenleiste, Adresse `/arbeitszeit-steuer`). Danach gehört es dir: Du
@@ -312,6 +333,36 @@ geht mit der Aktion `arbeitszeit_steuer.create_dashboard`.
   Apple-Home-Stempel).
 - **Saldo**: Woche, Monat, Jahr und Verlauf je Tag und Woche.
 - **Steuer**: laufendes Jahr und Vorjahr.
+- **Einstellungen**: alle Einstellungen der Integration (siehe unten).
+
+### Einstellungen im Dashboard
+
+Die Seite **Einstellungen** (`/arbeitszeit-steuer/einstellungen`) zeigt oben
+die häufigsten Einstellungen: Tagessoll, Arbeitstage, Pausenabzug,
+„Vergessen?“ und Abendfrage. Eine Änderung gilt sofort; darunter steht, wann
+das Soll heute erreicht ist. Danach folgt je Abschnitt eine Kachel mit den
+aktuellen Werten und **Bearbeiten**:
+
+- **Allgemein**: Person & Arbeitsweg, Benachrichtigungen mit **Test senden**,
+  Dashboard-Link.
+- **Arbeitszeit & Arbeitstage**: Tagessoll & Pausen mit Vorschau „Soll heute
+  erreicht um …“, Arbeitstage, Feiertage & Abwesenheit.
+- **Erkennung**: Laptop, Büro-Zone und Dienstreise, jeweils mit dem aktuellen
+  Zustand (z. B. „Jetzt: home seit 08:12“).
+- **Dienstwagen & Steuer**: Dienstwagen und **Steuerjahre**. Jedes Jahr zeigt
+  „Standard“ oder „angepasst“; beim Bearbeiten steht der Standardwert unter
+  jedem Feld, „Auf Standard zurücksetzen“ verwirft die Änderungen. Weitere
+  Jahre lassen sich hinzufügen.
+- **Aktionen je Ort**.
+
+Gespeichert wird mit derselben Prüfung wie im Dialog; Fehler stehen direkt am
+Feld. Nur Administratoren können ändern, alle anderen sehen die Werte.
+
+Dashboards, die eine ältere Version angelegt hat, ändert die Integration nicht
+von selbst. Stattdessen erscheint unter Einstellungen → System → Reparaturen
+**„Neue Ansicht ‚Einstellungen‘ für das Dashboard“**: Bestätigen hängt die
+Ansicht an, Ignorieren lässt alles, wie es ist. Die Karte
+„Arbeitszeit: Einstellungen“ kannst du auch selbst in jedes Dashboard setzen.
 
 ### Karten
 
@@ -324,6 +375,7 @@ eintragen. Unter „Karte hinzufügen“ findest du sie als „Arbeitszeit: …�
 | `custom:arbeitszeit-steuer-suggestions-card` | Offene Vorschläge mit denselben Antworten wie die Benachrichtigung, inkl. „Andere Zeit …“ und „Zeiten korrigieren …“; ohne Vorschlag unsichtbar | `title`, `show_empty: true` |
 | `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen) und **Export** | `title`, `tab: day_type` |
 | `custom:arbeitszeit-steuer-tax-card` | 180-Fahrten-Anzeige (grün unter 150, gelb ab 150, rot ab 180), Tage und Beträge, Hinweis „keine Steuerberatung“ | `year: current` oder `previous`, `warning: 150` |
+| `custom:arbeitszeit-steuer-settings-card` | Alle Einstellungen: häufige oben, darunter Kacheln je Abschnitt mit Bearbeiten (siehe [Einstellungen im Dashboard](#einstellungen-im-dashboard)) | `title` |
 | `custom:arbeitszeit-steuer-entity-card` | Hülle für jede Standardkarte mit `@schlüssel` statt Entity-ID | `card: {…}` |
 
 Entfernen bedeutet: Das Original bleibt im Journal, der Tag wird neu
@@ -357,6 +409,7 @@ deaktiviert, blendet sich die Karte aus.
 | `work_active`, `work_location`, `day_type_today` | Arbeit aktiv, Arbeitsort, Tagestyp heute |
 | `apple_home_homeoffice`, `apple_home_office`, `apple_home_business_trip` | Stempel-Schalter für Apple Home |
 | `workday_today`, `forgotten` | Heute Arbeitstag, Ausstempeln vergessen |
+| `daily_target_hours`, `workday_mon` … `workday_sun`, `break_auto`, `reminder_time`, `evening_enabled`, `evening_time` | Einstellungen: Tagessoll, Arbeitstage, Pausenabzug, „Vergessen?“, Abendfrage |
 | `tax_current.<x>`, `tax_previous.<x>` | Steuer laufendes Jahr / Vorjahr; `<x>`: `home_office_days`, `office_days`, `company_car_trips`, `business_trip_days`, `vacation_days`, `sick_days`, `home_office_allowance`, `commute_allowance`, `flat_rate_value`, `single_trip_value`, `difference`, `remaining_trips` |
 
 Die Konfiguration des Dashboards steht auch unter
@@ -513,6 +566,29 @@ werden gemeldet. Ein absoluter Pfad funktioniert nur, wenn er unter
 Die UI-Skizzen aus der Planung liegen unter [`docs/skizzen`](docs/skizzen/README.md):
 Funktionsüberblick, Benachrichtigungen, Einrichtung, Entitäten und Dashboard.
 
+## Fehlerbehebung
+
+**„Konfigurationsfehler“ oder „Custom element doesn't exist:
+arbeitszeit-steuer-…“ auf dem Dashboard**
+
+Home Assistant lädt die Karten der Integration nur, wenn die Seite komplett
+geladen wird, nicht beim Wiederverbinden nach einem Neustart. Nach der
+Installation oder einem Update zeigen offene Seiten darum diesen Fehler, bis
+du sie neu lädst:
+
+- Browser: **Strg+Umschalt+R** (Mac: **Cmd+Umschalt+R**).
+- Companion-App: die App ganz schließen und wieder öffnen.
+
+Die Integration erinnert nach jeder neuen Kartenversion einmal mit einer
+Benachrichtigung daran. Bleibt der Fehler, prüfe unter Einstellungen →
+System → Protokolle, ob „Arbeitszeit & Steuer“ geladen ist.
+
+**Eine Einstellung wirkt nicht**
+
+Die Einstellungen der Seite „Einstellungen“ und der Entitäten (Tagessoll,
+Arbeitstage, Pausenabzug, Uhrzeiten) gelten sofort. Alle anderen laden die
+Integration kurz neu; das dauert ein bis zwei Sekunden.
+
 ## Entwicklung
 
 ```bash
@@ -528,9 +604,12 @@ node tests/frontend/cards.test.cjs
 
 Die Tests nutzen `pytest-homeassistant-custom-component`. Sie decken Logik,
 Speicher, Services, Config Flow, Entitäten, Erkennung, Benachrichtigungen,
-Export, Import, Dashboard und WebSocket-Befehle ab. Die Karten prüft ein
-Browser-Test mit nachgebildetem `hass`-Objekt (Deutsch, Englisch, umbenannte
-Entität).
+Export, Import, Dashboard, Einstellungsseite und WebSocket-Befehle ab. Die
+Karten prüft ein Browser-Test mit nachgebildetem `hass`-Objekt (Deutsch,
+Englisch, umbenannte Entität, Einstellungen nur lesend). Die Daten der
+Einstellungskarte stammen aus dem Backend; nach Änderungen an Optionen oder
+Übersetzungen erzeugt `UPDATE_FIXTURES=1 pytest tests/test_settings_page.py`
+die Datei `tests/frontend/settings.json` neu.
 
 ## Lizenz
 

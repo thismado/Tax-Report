@@ -7,15 +7,20 @@ from typing import Any
 from unittest.mock import patch
 
 from homeassistant.components.lovelace.const import LOVELACE_DATA
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.arbeitszeit_steuer.const import CONF_DASHBOARD_PATH, DOMAIN
 from custom_components.arbeitszeit_steuer.dashboard import (
     DASHBOARD_URL_PATH,
     ISSUE_DASHBOARD,
+    ISSUE_SETTINGS_VIEW,
+    SETTINGS_VIEW_PATH,
     STATE_DASHBOARD_CREATED,
     _async_ws_call,
     build_dashboard_config,
@@ -158,3 +163,86 @@ def test_old_default_path_is_migrated() -> None:
     assert merged_options({CONF_DASHBOARD_PATH: "/mein-dash/1"})[CONF_DASHBOARD_PATH] == (
         "/mein-dash/1"
     )
+
+
+async def _reload(hass: HomeAssistant) -> None:
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def _old_dashboard(hass: HomeAssistant) -> dict[str, Any]:
+    """The dashboard as version 0.2 created it (without the settings view)."""
+    config = build_dashboard_config(hass.config.language)
+    config["views"] = [v for v in config["views"] if v.get("path") != SETTINGS_VIEW_PATH]
+    await hass.data[LOVELACE_DATA].dashboards[DASHBOARD_URL_PATH].async_save(config)
+    return config
+
+
+async def test_settings_view(hass: HomeAssistant, setup_integration: SetupIntegration) -> None:
+    """New dashboards get the view "Einstellungen" with the settings card."""
+    await setup_integration()
+    views = (await _stored(hass))["views"]
+    assert views[-1]["path"] == SETTINGS_VIEW_PATH
+    assert views[-1]["title"] == "Settings"
+    assert views[-1]["sections"][0]["cards"][0]["type"] == (
+        "custom:arbeitszeit-steuer-settings-card"
+    )
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW) is None
+
+
+async def test_settings_view_repair(
+    hass: HomeAssistant, setup_integration: SetupIntegration
+) -> None:
+    """An older dashboard gets the view only when the repair is confirmed."""
+    assert await async_setup_component(hass, "repairs", {})
+    await setup_integration()
+    old = await _old_dashboard(hass)
+    await _reload(hass)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW)
+    assert issue is not None
+    assert issue.is_fixable
+    assert await _stored(hass) == old  # nothing changed silently
+
+    manager = repairs_flow_manager(hass)
+    result = await manager.async_init(DOMAIN, context={"issue_id": ISSUE_SETTINGS_VIEW})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "confirm"
+    result = await manager.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    stored = await _stored(hass)
+    assert stored["views"][:-1] == old["views"]
+    assert stored["views"][-1]["path"] == SETTINGS_VIEW_PATH
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW) is None
+    await _reload(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW) is None
+
+
+async def test_settings_view_not_offered(
+    hass: HomeAssistant, setup_integration: SetupIntegration
+) -> None:
+    """No repair for a deleted dashboard or when the card is used elsewhere."""
+    assert await async_setup_component(hass, "repairs", {})
+    await setup_integration()
+    config = await _old_dashboard(hass)
+    config["views"][0]["sections"][0]["cards"].append(
+        {"type": "custom:arbeitszeit-steuer-settings-card"}
+    )
+    await hass.data[LOVELACE_DATA].dashboards[DASHBOARD_URL_PATH].async_save(config)
+    await _reload(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW) is None
+
+    await _old_dashboard(hass)
+    await _reload(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW) is not None
+    # deleted after the issue was created: the fix aborts
+    items = await _async_ws_call(hass, {"type": "lovelace/dashboards/list"})
+    item = next(i for i in items if i["url_path"] == DASHBOARD_URL_PATH)
+    await _async_ws_call(hass, {"type": "lovelace/dashboards/delete", "dashboard_id": item["id"]})
+    manager = repairs_flow_manager(hass)
+    result = await manager.async_init(DOMAIN, context={"issue_id": ISSUE_SETTINGS_VIEW})
+    result = await manager.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "dashboard_missing"
+    await _reload(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SETTINGS_VIEW) is None

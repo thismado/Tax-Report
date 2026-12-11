@@ -47,6 +47,73 @@
       },
       "apple_home_business_trip": {
         "default": "mdi:train-car"
+      },
+      "workday_mon": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "workday_tue": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "workday_wed": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "workday_thu": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "workday_fri": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "workday_sat": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "workday_sun": {
+        "default": "mdi:calendar-blank-outline",
+        "state": {
+          "on": "mdi:calendar-check"
+        }
+      },
+      "break_auto": {
+        "default": "mdi:coffee-off-outline",
+        "state": {
+          "on": "mdi:coffee-outline"
+        }
+      },
+      "evening_enabled": {
+        "default": "mdi:bell-off-outline",
+        "state": {
+          "on": "mdi:weather-sunset"
+        }
+      }
+    },
+    "number": {
+      "daily_target_hours": {
+        "default": "mdi:target"
+      }
+    },
+    "time": {
+      "reminder_time": {
+        "default": "mdi:timer-alert-outline"
+      },
+      "evening_time": {
+        "default": "mdi:weather-sunset"
       }
     },
     "sensor": {

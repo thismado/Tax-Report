@@ -63,6 +63,7 @@
     "step": {
       "init": {
         "title": "What do you want to change?",
+        "description": "Easier on the dashboard page [Settings]({settings_url}): all values at a glance, changed in place.",
         "menu_options": {
           "general": "General",
           "worktime": "Working time & working days",
@@ -274,7 +275,9 @@
       }
     },
     "error": {
-      "no_workdays": "Select at least one working day."
+      "no_workdays": "Select at least one working day.",
+      "invalid_value": "Invalid value.",
+      "unknown_section": "Unknown section."
     }
   },
   "selector": {
@@ -415,6 +418,46 @@
       },
       "apple_home_business_trip": {
         "name": "Stamp business trip"
+      },
+      "workday_mon": {
+        "name": "Working day Monday"
+      },
+      "workday_tue": {
+        "name": "Working day Tuesday"
+      },
+      "workday_wed": {
+        "name": "Working day Wednesday"
+      },
+      "workday_thu": {
+        "name": "Working day Thursday"
+      },
+      "workday_fri": {
+        "name": "Working day Friday"
+      },
+      "workday_sat": {
+        "name": "Working day Saturday"
+      },
+      "workday_sun": {
+        "name": "Working day Sunday"
+      },
+      "break_auto": {
+        "name": "Automatic break deduction"
+      },
+      "evening_enabled": {
+        "name": "Evening check"
+      }
+    },
+    "number": {
+      "daily_target_hours": {
+        "name": "Daily target"
+      }
+    },
+    "time": {
+      "reminder_time": {
+        "name": "\"Forgotten?\" at"
+      },
+      "evening_time": {
+        "name": "Evening check at"
       }
     },
     "sensor": {
@@ -747,11 +790,28 @@
     "dashboard_exists": {
       "message": "There is already a dashboard at /{url_path}."
     },
+    "no_workdays": {
+      "message": "At least one working day must remain."
+    },
     "dashboard_failed": {
       "message": "The dashboard could not be created: {error}"
     }
   },
   "issues": {
+    "settings_view_missing": {
+      "title": "New view \"Settings\" for the dashboard",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Add the view \"Settings\"",
+            "description": "Arbeitszeit & Steuer now has a page with all settings. Append it as a new view to the dashboard /{url_path}? Your views and cards stay as they are.\n\nRather not? Then ignore this message. You can also add the card \"Arbeitszeit: Einstellungen\" to any dashboard yourself."
+          }
+        },
+        "abort": {
+          "dashboard_missing": "The dashboard /{url_path} no longer exists."
+        }
+      }
+    },
     "dashboard_not_created": {
       "title": "Dashboard was not created",
       "description": "Arbeitszeit & Steuer could not create its dashboard ({error}). The cards work anyway.\n\nTo do it by hand: Settings → Dashboards → Add dashboard → \"New dashboard from scratch\", address `arbeitszeit-steuer`. Then run `arbeitszeit_steuer.create_dashboard` with `nur_konfiguration: true` in Developer tools → Actions and paste the response into the raw configuration editor of the dashboard."

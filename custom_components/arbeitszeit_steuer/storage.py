@@ -36,6 +36,8 @@ EMPTY_STATE: dict[str, Any] = {
     "notified": {},
     # set once the dashboard was created (never created again automatically)
     "dashboard_created": False,
+    # version of the cards module the user was asked to reload the page for
+    "cards_version": None,
 }
 
 

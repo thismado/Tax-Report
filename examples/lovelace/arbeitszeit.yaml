@@ -190,3 +190,15 @@ views:
       year: previous
       grid_options:
         columns: full
+- title: Einstellungen
+  path: einstellungen
+  icon: mdi:cog
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    column_span: 2
+    cards:
+    - type: custom:arbeitszeit-steuer-settings-card
+      grid_options:
+        columns: full
