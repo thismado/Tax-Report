@@ -797,6 +797,20 @@
     }
   },
   "issues": {
+    "settings_view_missing": {
+      "title": "New view \"Settings\" for the dashboard",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Add the view \"Settings\"",
+            "description": "Arbeitszeit & Steuer now has a page with all settings. Append it as a new view to the dashboard /{url_path}? Your views and cards stay as they are.\n\nRather not? Then ignore this message. You can also add the card \"Arbeitszeit: Einstellungen\" to any dashboard yourself."
+          }
+        },
+        "abort": {
+          "dashboard_missing": "The dashboard /{url_path} no longer exists."
+        }
+      }
+    },
     "dashboard_not_created": {
       "title": "Dashboard was not created",
       "description": "Arbeitszeit & Steuer could not create its dashboard ({error}). The cards work anyway.\n\nTo do it by hand: Settings → Dashboards → Add dashboard → \"New dashboard from scratch\", address `arbeitszeit-steuer`. Then run `arbeitszeit_steuer.create_dashboard` with `nur_konfiguration: true` in Developer tools → Actions and paste the response into the raw configuration editor of the dashboard."

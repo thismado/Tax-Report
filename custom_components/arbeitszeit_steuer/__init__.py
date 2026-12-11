@@ -16,7 +16,7 @@ from .assistant import SuggestionAssistant
 from .cards import async_setup_cards
 from .const import DOMAIN, LIVE_KEYS, SIGNAL_SETTINGS
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
-from .dashboard import async_ensure_dashboard
+from .dashboard import async_check_settings_view, async_ensure_dashboard
 from .detectors import Detectors
 from .services import async_setup_services
 from .settings_page import async_setup_settings_websocket
@@ -61,6 +61,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     # first setup: create the dashboard once; afterwards it belongs to the user
     if await async_ensure_dashboard(hass, coordinator.storage.state):
         await coordinator.storage.async_save_state()
+    await async_check_settings_view(hass, coordinator.storage.state)
     async_dispatcher_send(hass, SIGNAL_SETTINGS)
     return True
 

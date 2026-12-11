@@ -1819,17 +1819,20 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
       </ha-card>`;
       return;
     }
-    const groups = [];
-    let page = null;
+    // one group per page of the options dialog; the tiles flow into columns
+    const pages = [];
     for (const section of this._settings.sections) {
-      if (section.page !== page) {
-        if (page === "car_tax") groups.push(this._renderTaxYears());
-        page = section.page;
-        groups.push(`<h3>${esc(section.page_title)}</h3>`);
+      let group = pages[pages.length - 1];
+      if (group?.page !== section.page) {
+        group = { page: section.page, title: section.page_title, tiles: [] };
+        pages.push(group);
       }
-      groups.push(this._renderTile(section));
+      group.tiles.push(this._renderTile(section));
     }
-    if (page === "car_tax") groups.push(this._renderTaxYears());
+    const groups = pages.map((group) => {
+      if (group.page === "car_tax") group.tiles.push(this._renderTaxYears());
+      return `<h3>${esc(group.title)}</h3><div class="group">${group.tiles.join("")}</div>`;
+    });
 
     this.shadowRoot.innerHTML = `
       <style>${BASE_STYLE}${SETTINGS_STYLE}</style>
@@ -2198,9 +2201,10 @@ const SETTINGS_STYLE = `
   .preview { display: flex; align-items: center; gap: 6px; margin-top: 10px;
     color: var(--primary-color); font-weight: 500; }
   .preview:empty { display: none; }
-  .tile { border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px;
-    margin-bottom: 10px; }
-  .tile.editing { border-color: var(--primary-color); }
+  .group { display: grid; gap: 10px; align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+  .tile { border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; min-width: 0; }
+  .tile.editing { border-color: var(--primary-color); grid-column: 1 / -1; }
   .tile-head { display: flex; align-items: center; gap: 8px; }
   .tile-head .title { flex: 1; font-weight: 500; }
   .tile-head ha-icon { color: var(--primary-color); }

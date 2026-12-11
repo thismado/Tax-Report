@@ -29,7 +29,9 @@ _LOGGER = logging.getLogger(__name__)
 DASHBOARD_URL_PATH = "arbeitszeit-steuer"
 DASHBOARD_ICON = "mdi:briefcase-clock"
 ISSUE_DASHBOARD = "dashboard_not_created"
+ISSUE_SETTINGS_VIEW = "settings_view_missing"
 STATE_DASHBOARD_CREATED = "dashboard_created"
+SETTINGS_VIEW_PATH = "einstellungen"
 
 _TEXTS = {
     "de": {
@@ -45,6 +47,7 @@ _TEXTS = {
         "net": "Netto",
         "tax_current": "Laufendes Jahr",
         "tax_previous": "Vorjahr",
+        "settings": "Einstellungen",
     },
     "en": {
         "title": "Working time",
@@ -59,6 +62,7 @@ _TEXTS = {
         "net": "Net",
         "tax_current": "Current year",
         "tax_previous": "Previous year",
+        "settings": "Settings",
     },
 }
 
@@ -198,7 +202,27 @@ def build_dashboard_config(language: str | None) -> dict[str, Any]:
             for year in ("current", "previous")
         ],
     }
-    return {"title": t["title"], "views": [today, balance, tax]}
+    return {"title": t["title"], "views": [today, balance, tax, settings_view(language)]}
+
+
+def settings_view(language: str | None) -> dict[str, Any]:
+    """View with the settings card (also added later by a repair)."""
+    return {
+        "title": _texts(language)["settings"],
+        "path": SETTINGS_VIEW_PATH,
+        "icon": "mdi:cog",
+        "type": "sections",
+        "max_columns": 2,
+        "sections": [
+            {
+                "type": "grid",
+                "column_span": 2,
+                "cards": [
+                    {"type": f"{CARD_PREFIX}settings-card", "grid_options": {"columns": "full"}}
+                ],
+            }
+        ],
+    }
 
 
 def dashboard_title(language: str | None) -> str:
@@ -311,4 +335,59 @@ async def async_ensure_dashboard(hass: HomeAssistant, state: dict[str, Any]) -> 
         )
         return False
     state[STATE_DASHBOARD_CREATED] = True
+    return True
+
+
+async def _async_stored_config(hass: HomeAssistant) -> tuple[Any, dict[str, Any]] | None:
+    """The created dashboard and its stored configuration (``None`` if not there)."""
+    data = hass.data.get(LOVELACE_DATA)
+    if data is None or (dashboard := data.dashboards.get(DASHBOARD_URL_PATH)) is None:
+        return None
+    try:
+        config = await dashboard.async_load(False)
+    except HomeAssistantError:  # empty, or a YAML dashboard
+        return None
+    if not isinstance(config, dict):
+        return None
+    return dashboard, config
+
+
+def _has_settings(config: dict[str, Any]) -> bool:
+    return any(
+        view.get("path") == SETTINGS_VIEW_PATH or f"{CARD_PREFIX}settings-card" in json.dumps(view)
+        for view in config.get("views") or []
+        if isinstance(view, dict)
+    )
+
+
+async def async_check_settings_view(hass: HomeAssistant, state: dict[str, Any]) -> None:
+    """Offer the settings view for a dashboard created by an older version.
+
+    The dashboard belongs to the user, so it is not changed silently: a
+    fixable repair issue adds the view when confirmed.
+    """
+    stored = await _async_stored_config(hass) if state.get(STATE_DASHBOARD_CREATED) else None
+    if stored is None or _has_settings(stored[1]):
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_SETTINGS_VIEW)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        ISSUE_SETTINGS_VIEW,
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_SETTINGS_VIEW,
+        translation_placeholders={"url_path": DASHBOARD_URL_PATH},
+    )
+
+
+async def async_add_settings_view(hass: HomeAssistant) -> bool:
+    """Append the settings view to the created dashboard (``False``: not there)."""
+    stored = await _async_stored_config(hass)
+    if stored is None:
+        return False
+    dashboard, config = stored
+    if not _has_settings(config):
+        views = [*(config.get("views") or []), settings_view(hass.config.language)]
+        await dashboard.async_save({**config, "views": views})
     return True

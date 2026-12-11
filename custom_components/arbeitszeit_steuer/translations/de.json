@@ -797,6 +797,20 @@
     }
   },
   "issues": {
+    "settings_view_missing": {
+      "title": "Neue Ansicht „Einstellungen“ für das Dashboard",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ansicht „Einstellungen“ hinzufügen",
+            "description": "Arbeitszeit & Steuer hat jetzt eine Seite mit allen Einstellungen. Soll sie als neue Ansicht an das Dashboard /{url_path} angehängt werden? Deine Ansichten und Karten bleiben unverändert.\n\nLieber nicht? Dann diese Meldung ignorieren. Die Karte „Arbeitszeit: Einstellungen“ lässt sich auch selbst in jedes Dashboard einfügen."
+          }
+        },
+        "abort": {
+          "dashboard_missing": "Das Dashboard /{url_path} gibt es nicht mehr."
+        }
+      }
+    },
     "dashboard_not_created": {
       "title": "Dashboard wurde nicht angelegt",
       "description": "Arbeitszeit & Steuer konnte sein Dashboard nicht anlegen ({error}). Die Karten funktionieren trotzdem.\n\nSo geht es von Hand: Einstellungen → Dashboards → Dashboard hinzufügen → „Neues Dashboard von Grund auf“, Adresse `arbeitszeit-steuer`. Dann unter Entwicklerwerkzeuge → Aktionen `arbeitszeit_steuer.create_dashboard` mit `nur_konfiguration: true` ausführen und die Antwort im Raw-Konfigurationseditor des Dashboards einfügen."
