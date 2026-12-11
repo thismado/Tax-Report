@@ -25,8 +25,8 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # brands: not listed in home-assistant/brands; topics: none set yet
-          ignore: brands topics
+          # topics: none set yet (the icon comes with the integration: brand/)
+          ignore: topics
 
   tests:
     name: Lint and tests
