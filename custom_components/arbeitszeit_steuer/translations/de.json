@@ -415,6 +415,46 @@
       },
       "apple_home_business_trip": {
         "name": "Stempel Dienstreise"
+      },
+      "workday_mon": {
+        "name": "Arbeitstag Montag"
+      },
+      "workday_tue": {
+        "name": "Arbeitstag Dienstag"
+      },
+      "workday_wed": {
+        "name": "Arbeitstag Mittwoch"
+      },
+      "workday_thu": {
+        "name": "Arbeitstag Donnerstag"
+      },
+      "workday_fri": {
+        "name": "Arbeitstag Freitag"
+      },
+      "workday_sat": {
+        "name": "Arbeitstag Samstag"
+      },
+      "workday_sun": {
+        "name": "Arbeitstag Sonntag"
+      },
+      "break_auto": {
+        "name": "Automatischer Pausenabzug"
+      },
+      "evening_enabled": {
+        "name": "Abendfrage"
+      }
+    },
+    "number": {
+      "daily_target_hours": {
+        "name": "Tagessoll"
+      }
+    },
+    "time": {
+      "reminder_time": {
+        "name": "„Vergessen?“ um"
+      },
+      "evening_time": {
+        "name": "Abendfrage um"
       }
     },
     "sensor": {
@@ -746,6 +786,9 @@
     },
     "dashboard_exists": {
       "message": "Es gibt schon ein Dashboard unter /{url_path}."
+    },
+    "no_workdays": {
+      "message": "Mindestens ein Arbeitstag muss bleiben."
     },
     "dashboard_failed": {
       "message": "Das Dashboard konnte nicht angelegt werden: {error}"

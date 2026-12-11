@@ -39,7 +39,9 @@ async def test_devices_and_entities(
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     domains = sorted(e.domain for e in entities)
     assert domains.count("sensor") == 10 + 2 * 12
-    assert domains.count("switch") == 4
+    assert domains.count("switch") == 4 + 9
+    assert domains.count("number") == 1
+    assert domains.count("time") == 2
     assert domains.count("select") == 2
     assert domains.count("binary_sensor") == 2
 
@@ -175,6 +177,16 @@ GERMAN_ENTITY_IDS = {
     "switch.arbeitszeit_stempel_buro",
     "switch.arbeitszeit_stempel_dienstreise",
     "switch.arbeitszeit_stempel_homeoffice",
+    # settings
+    "number.arbeitszeit_tagessoll",
+    "switch.arbeitszeit_abendfrage",
+    "switch.arbeitszeit_automatischer_pausenabzug",
+    *(
+        f"switch.arbeitszeit_arbeitstag_{day}"
+        for day in ("montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag")
+    ),
+    "time.arbeitszeit_abendfrage_um",
+    "time.arbeitszeit_vergessen_um",
 }
 TAX_SUFFIXES = {
     "burotage",

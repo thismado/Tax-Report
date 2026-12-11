@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 import logging
@@ -126,6 +126,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             update_interval=timedelta(minutes=1),
         )
         self.settings = Settings.from_options(entry.options)
+        # what the running setup was built from (see option_changes)
+        self._applied_options = dict(entry.options)
+        self._applied_data = dict(entry.data)
         self.storage = ArbeitszeitStorage(hass)
         self.ledger = Ledger(dt_util.get_default_time_zone())
         self.workday = WorkdayChecker(hass, self)
@@ -227,6 +230,38 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 listener(event, location, at, source)
             except Exception:
                 _LOGGER.exception("Error in session listener")
+
+    # ------------------------------------------------------------------
+    # Options
+    # ------------------------------------------------------------------
+    @callback
+    def option_changes(self) -> set[str] | None:
+        """Option keys changed since the last call (``None``: the entry data changed)."""
+        entry = self.config_entry
+        old_options, old_data = self._applied_options, self._applied_data
+        self._applied_options = dict(entry.options)
+        self._applied_data = dict(entry.data)
+        if old_data != self._applied_data:
+            return None
+        return {
+            key
+            for key in old_options.keys() | self._applied_options.keys()
+            if old_options.get(key) != self._applied_options.get(key)
+        }
+
+    @callback
+    def async_reconfigure(self) -> None:
+        """Apply changed settings that need no reload (see ``LIVE_KEYS``)."""
+        self.settings = Settings.from_options(self.config_entry.options)
+        if self.assistant is not None:
+            self.assistant.async_reschedule()
+        self.publish()
+
+    @callback
+    def async_set_options(self, changes: Mapping[str, Any]) -> None:
+        """Store changed options; the update listener applies them."""
+        entry = self.config_entry
+        self.hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
 
     @callback
     def publish(self) -> None:

@@ -415,6 +415,46 @@
       },
       "apple_home_business_trip": {
         "name": "Stamp business trip"
+      },
+      "workday_mon": {
+        "name": "Working day Monday"
+      },
+      "workday_tue": {
+        "name": "Working day Tuesday"
+      },
+      "workday_wed": {
+        "name": "Working day Wednesday"
+      },
+      "workday_thu": {
+        "name": "Working day Thursday"
+      },
+      "workday_fri": {
+        "name": "Working day Friday"
+      },
+      "workday_sat": {
+        "name": "Working day Saturday"
+      },
+      "workday_sun": {
+        "name": "Working day Sunday"
+      },
+      "break_auto": {
+        "name": "Automatic break deduction"
+      },
+      "evening_enabled": {
+        "name": "Evening check"
+      }
+    },
+    "number": {
+      "daily_target_hours": {
+        "name": "Daily target"
+      }
+    },
+    "time": {
+      "reminder_time": {
+        "name": "\"Forgotten?\" at"
+      },
+      "evening_time": {
+        "name": "Evening check at"
       }
     },
     "sensor": {
@@ -746,6 +786,9 @@
     },
     "dashboard_exists": {
       "message": "There is already a dashboard at /{url_path}."
+    },
+    "no_workdays": {
+      "message": "At least one working day must remain."
     },
     "dashboard_failed": {
       "message": "The dashboard could not be created: {error}"

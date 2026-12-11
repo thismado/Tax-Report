@@ -13,7 +13,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .assistant import SuggestionAssistant
 from .cards import async_setup_cards
-from .const import DOMAIN
+from .const import DOMAIN, LIVE_KEYS
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .dashboard import async_ensure_dashboard
 from .detectors import Detectors
@@ -24,9 +24,11 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.TIME,
 ]
 
 
@@ -65,5 +67,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> None:
-    """Reload after the options changed."""
+    """Apply changed options: settings with an entity live, everything else by a reload."""
+    changed = entry.runtime_data.option_changes()
+    if changed is not None and changed <= LIVE_KEYS:
+        if changed:
+            entry.runtime_data.async_reconfigure()
+        return
     await hass.config_entries.async_reload(entry.entry_id)

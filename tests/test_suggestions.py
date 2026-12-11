@@ -511,6 +511,35 @@ async def test_evening_without_company_car(
     assert coordinator.data.tax_current.counts.company_car_trips == 0
 
 
+async def test_evening_time_changed_live(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    world: None,
+    phone: Phone,
+) -> None:
+    """An evening time set by the time entity is used the same day."""
+    entry = await setup_integration(at="2026-03-02T08:00:00+01:00", **OPTIONS)
+    coordinator = entry.runtime_data
+    await coordinator.async_start(Location.HOMEOFFICE)
+    freezer.move_to(_at(16, 0))
+    await coordinator.async_stop()
+    evening = next(
+        e.entity_id
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.unique_id.endswith("_evening_time")
+    )
+    await hass.services.async_call(
+        "time", "set_value", {"entity_id": evening, "time": "18:30:00"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    await _move(hass, freezer, _at(18, 30))
+    assert phone.last["title"] == "Heute: Homeoffice, 7,5 h – stimmt das?"
+    calls = len(phone.calls)
+    await _move(hass, freezer, _at(21, 0))
+    assert len(phone.calls) == calls
+
+
 async def test_unanswered_suggestions_are_logged_as_unconfirmed(
     hass: HomeAssistant,
     setup_integration: SetupIntegration,
