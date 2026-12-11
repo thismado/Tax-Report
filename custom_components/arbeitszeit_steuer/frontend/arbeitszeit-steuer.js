@@ -2063,6 +2063,8 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
       section,
       values,
       language: language(this._hass),
+      // keep added years (not saved yet) in the returned settings
+      extra_years: this._extraYears,
     });
   }
 

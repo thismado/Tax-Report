@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
+from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.arbeitszeit_steuer import settings_page
 from custom_components.arbeitszeit_steuer.config_flow import PAGES
 from custom_components.arbeitszeit_steuer.const import (
     CONF_DAILY_TARGET_HOURS,
@@ -207,6 +211,83 @@ async def test_update_tax_year(
     assert msg["error"]["code"] == "invalid_section"
 
 
+class _Unloaded:
+    """Stands for ``runtime_data`` of an entry that a reload just unloaded."""
+
+    def __getattr__(self, name: str):
+        raise AttributeError(f"runtime_data.{name} used after saving")
+
+
+async def test_update_answers_without_the_saved_entry(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client,
+) -> None:
+    """Saving a non-live section answers although the reload unloads the entry.
+
+    HA starts the update listener eagerly; in a real instance its reload can
+    unload the entry before ``async_update_entry`` returns. So the answer must
+    not use the entry's runtime data after saving. Slow translations must not
+    break the answer or the subscription either.
+    """
+    real = dt_util.utcnow()
+    entry = await setup_integration()
+    original_texts = settings_page._async_texts
+    original_update = hass.config_entries.async_update_entry
+
+    async def slow_texts(hass: HomeAssistant, language: str):
+        texts = await original_texts(hass, language)
+        for _ in range(100):
+            await asyncio.sleep(0)
+        return texts
+
+    unloaded = _Unloaded()
+
+    def update_and_unload(changed_entry, **kwargs):
+        coordinator = changed_entry.runtime_data
+        result = original_update(changed_entry, **kwargs)
+        object.__setattr__(changed_entry, "runtime_data", unloaded)
+
+        def restore() -> None:
+            if getattr(changed_entry, "runtime_data", None) is unloaded:
+                object.__setattr__(changed_entry, "runtime_data", coordinator)
+
+        hass.loop.call_soon(restore)
+        return result
+
+    client = await _client(hass_ws_client, hass, freezer, real)
+    with (
+        patch.object(settings_page, "_async_texts", slow_texts),
+        patch.object(hass.config_entries, "async_update_entry", update_and_unload),
+    ):
+        msg = await _call(client, type="arbeitszeit_steuer/subscribe_settings")
+        assert msg["success"]
+        await client.receive_json()
+        update = {
+            "type": "arbeitszeit_steuer/settings/update",
+            "section": "tax_year:2027",
+            "values": {"home_office_rate": 7},
+            "extra_years": [2030],
+        }
+        await client.send_json_auto_id(update)
+        result = await client.receive_json()
+        assert result["id"] == update["id"]
+        assert result["success"], result
+        assert result["result"]["saved"] is True
+        years = result["result"]["settings"]["tax_years"]
+        assert [y["year"] for y in years] == [2025, 2026, 2027, 2030]
+        assert years[2]["custom"] is True
+
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.options[CONF_TAX_OVERRIDES] == {"2027": {"home_office_rate": 7}}
+        # the reloaded entry pushes the settings again
+        event = await client.receive_json()
+        assert event["type"] == "event"
+        assert event["event"]["tax_years"][2]["custom"] is True
+
+
 async def test_non_admin_reads_only(
     hass: HomeAssistant,
     setup_integration: SetupIntegration,
@@ -343,7 +424,8 @@ async def test_frontend_fixture(hass: HomeAssistant, setup_integration: SetupInt
     await entry.runtime_data.async_start(Location.OFFICE)
     payload = {}
     for language in ("de", "en"):
-        data = await async_settings_payload(hass, entry, language, True)
+        data = await async_settings_payload(hass, language, True)
+        assert data is not None
         data["entry_id"] = "e1"
         data["live"]["laptop"]["since"] = "2026-03-02T07:12:00+00:00"
         data["live"]["notify_services"] = ["notify.mobile_app_iphone"]

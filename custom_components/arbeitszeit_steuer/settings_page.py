@@ -234,16 +234,24 @@ def _live(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> dict[str, Any]:
     return live
 
 
-async def async_settings_payload(
+def _payload(
     hass: HomeAssistant,
     entry: ArbeitszeitConfigEntry,
+    texts: _Texts,
     language: str,
     can_edit: bool,
     extra_years: list[int] | None = None,
+    options: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Everything the settings card shows."""
-    texts = await _async_texts(hass, language)
-    options = merged_options(entry.options)
+    """Everything the settings card shows.
+
+    Synchronous on purpose: an awaited call in between could let a reload
+    (after saved options) unload the entry while the payload is built.
+    ``options`` are merged options (defaults included) to show instead of
+    the saved ones.
+    """
+    if options is None:
+        options = merged_options(entry.options)
     return {
         "entry_id": entry.entry_id,
         "can_edit": can_edit,
@@ -256,10 +264,20 @@ async def async_settings_payload(
     }
 
 
-async def _async_error_messages(
-    hass: HomeAssistant, language: str, errors: Mapping[str, str]
-) -> dict[str, str]:
+async def async_settings_payload(
+    hass: HomeAssistant,
+    language: str,
+    can_edit: bool,
+    extra_years: list[int] | None = None,
+) -> dict[str, Any] | None:
+    """The settings card payload, or ``None`` while the integration is not loaded."""
     texts = await _async_texts(hass, language)
+    if (entry := _entry(hass)) is None:
+        return None
+    return _payload(hass, entry, texts, language, can_edit, extra_years)
+
+
+def _error_messages(texts: _Texts, errors: Mapping[str, str]) -> dict[str, str]:
     return {field: texts.option(f"error.{key}") or key for field, key in errors.items()}
 
 
@@ -285,20 +303,13 @@ async def ws_settings(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Sections, values and live state for the settings card."""
-    entry = _entry(hass)
-    if entry is None:
+    payload = await async_settings_payload(
+        hass, _language(hass, msg), connection.user.is_admin, msg.get("extra_years")
+    )
+    if payload is None:
         connection.send_error(msg["id"], "not_loaded", "The integration is not loaded")
         return
-    connection.send_result(
-        msg["id"],
-        await async_settings_payload(
-            hass,
-            entry,
-            _language(hass, msg),
-            connection.user.is_admin,
-            msg.get("extra_years"),
-        ),
-    )
+    connection.send_result(msg["id"], payload)
 
 
 @websocket_api.websocket_command(
@@ -317,13 +328,12 @@ async def ws_subscribe_settings(
     extra_years = msg.get("extra_years")
 
     async def _async_send() -> None:
-        entry = _entry(hass)
-        if entry is None:
-            return
         payload = await async_settings_payload(
-            hass, entry, language, connection.user.is_admin, extra_years
+            hass, language, connection.user.is_admin, extra_years
         )
-        connection.send_message(websocket_api.event_message(msg["id"], payload))
+        # Not loaded (during a reload): the reloaded entry sends the signal again
+        if payload is not None:
+            connection.send_message(websocket_api.event_message(msg["id"], payload))
 
     @callback
     def _changed() -> None:
@@ -340,6 +350,7 @@ async def ws_subscribe_settings(
         vol.Required("section"): str,
         vol.Required("values"): dict,
         vol.Optional("language"): str,
+        vol.Optional("extra_years"): _YEARS,
     }
 )
 @websocket_api.require_admin
@@ -348,6 +359,9 @@ async def ws_settings_update(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Save a section; missing values keep their current value, ``None`` clears."""
+    language = _language(hass, msg)
+    texts = await _async_texts(hass, language)
+    # No await from here on: saving can start a reload that unloads the entry
     entry = _entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "The integration is not loaded")
@@ -370,24 +384,20 @@ async def ws_settings_update(
             return
         values = {**_values(section.schema(hass), current), **msg["values"]}
         options, errors = validate_section(hass, page, key, values, entry.options)
-    language = _language(hass, msg)
     if errors:
         connection.send_result(
-            msg["id"],
-            {"saved": False, "errors": await _async_error_messages(hass, language, errors)},
+            msg["id"], {"saved": False, "errors": _error_messages(texts, errors)}
         )
         return
     changed = options != dict(entry.options)
+    # Built before saving: HA starts the update listener eagerly, and its reload
+    # can unload the entry before async_update_entry returns
+    settings = _payload(
+        hass, entry, texts, language, True, msg.get("extra_years"), merged_options(options)
+    )
     if changed:
         hass.config_entries.async_update_entry(entry, options=options)
-    connection.send_result(
-        msg["id"],
-        {
-            "saved": changed,
-            "errors": {},
-            "settings": await async_settings_payload(hass, entry, language, True),
-        },
-    )
+    connection.send_result(msg["id"], {"saved": changed, "errors": {}, "settings": settings})
 
 
 @websocket_api.websocket_command(

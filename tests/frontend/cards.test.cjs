@@ -429,7 +429,7 @@ async function testSettingsGerman(page) {
   let call = (await settingsCalls(page, "settings/update")).pop();
   assert.deepEqual(call, {
     type: "arbeitszeit_steuer/settings/update", section: "worktime.target",
-    values: { daily_target_hours: 7.5 }, language: "de",
+    values: { daily_target_hours: 7.5 }, language: "de", extra_years: [],
   });
   await click(page, "settings-card", "[data-quick-multi=workdays][data-value=sat]");
   await settle(page);
@@ -474,6 +474,7 @@ async function testSettingsGerman(page) {
       keywords_vacation: null, keywords_sick: "krank", keywords_free: "Gleittag",
     },
     language: "de",
+    extra_years: [],
   });
   assert.match(await text(page, "settings-card"), /Gespeichert\./);
 
@@ -527,6 +528,11 @@ async function testSettingsGerman(page) {
   const resubscribed = await page.evaluate(() =>
     window.subscriptions.filter((m) => m.type === "arbeitszeit_steuer/subscribe_settings").pop());
   assert.deepEqual(resubscribed.extra_years, [2027]);
+  // saving keeps the added year in the returned settings
+  await fill(page, "settings-card", "[data-quick=daily_target_hours]", "7");
+  await settle(page);
+  call = (await settingsCalls(page, "settings/update")).pop();
+  assert.deepEqual(call.extra_years, [2027]);
 
   if (SCREENSHOTS) {
     await page.evaluate(() => window.settingsListeners.forEach((cb) => cb(window.settingsData)));

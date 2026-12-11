@@ -75,10 +75,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry)
 
 async def _async_update_listener(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> None:
     """Apply changed options: settings with an entity live, everything else by a reload."""
-    changed = entry.runtime_data.option_changes()
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        # A reload is already running (two quick changes); it reads the new options
+        return
+    changed = coordinator.option_changes()
     if changed is not None and changed <= LIVE_KEYS:
         if changed:
-            entry.runtime_data.async_reconfigure()
+            coordinator.async_reconfigure()
             async_dispatcher_send(hass, SIGNAL_SETTINGS)
         return
     await hass.config_entries.async_reload(entry.entry_id)
