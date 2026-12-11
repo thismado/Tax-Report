@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .assistant import ANSWERS
+from .companion import ScriptsError, async_create_scripts, build_scripts, status_info
 from .const import DOMAIN, DayType, Location, Source
 from .coordinator import UNCHANGED, ArbeitszeitCoordinator
 from .csv_import import async_import
@@ -40,6 +41,8 @@ SERVICE_RESPOND = "respond_suggestion"
 SERVICE_EXPORT = "export"
 SERVICE_IMPORT = "import_csv"
 SERVICE_CREATE_DASHBOARD = "create_dashboard"
+SERVICE_STATUS = "status"
+SERVICE_CREATE_SCRIPTS = "create_scripts"
 
 ATTR_LOCATION = "ort"
 ATTR_TIME = "zeitpunkt"
@@ -62,6 +65,8 @@ ATTR_FILE = "datei"
 ATTR_URL_PATH = "url_path"
 ATTR_TITLE = "titel"
 ATTR_CONFIG_ONLY = "nur_konfiguration"
+ATTR_FEEDBACK = "rueckmeldung"
+ATTR_NOTIFY = "benachrichtigen"
 
 DAY_TYPE_AUTO = "automatisch"
 DAY_TYPE_AUTO_ALIASES = {DAY_TYPE_AUTO, "automatic"}
@@ -103,9 +108,15 @@ START_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_LOCATION): vol.In(LOCATIONS),
         vol.Optional(ATTR_TIME): _local_datetime,
+        vol.Optional(ATTR_FEEDBACK, default=False): cv.boolean,
     }
 )
-STOP_SCHEMA = vol.Schema({vol.Optional(ATTR_TIME): _local_datetime})
+STOP_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_TIME): _local_datetime,
+        vol.Optional(ATTR_FEEDBACK, default=False): cv.boolean,
+    }
+)
 SET_DAY_TYPE_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_DATE): cv.date,
@@ -152,15 +163,24 @@ def _today(call: ServiceCall) -> date:
 
 async def _start(call: ServiceCall) -> ServiceResponse:
     coordinator = get_coordinator(call.hass)
-    session = await coordinator.async_start(
-        Location(call.data[ATTR_LOCATION]), call.data.get(ATTR_TIME), Source.SERVICE
-    )
+    location = Location(call.data[ATTR_LOCATION])
+    session = await coordinator.async_start(location, call.data.get(ATTR_TIME), Source.SERVICE)
+    if call.data[ATTR_FEEDBACK] and coordinator.assistant is not None:
+        await coordinator.assistant.async_stamp_feedback("start", location, Source.SERVICE)
     return {ATTR_SESSION_ID: session.id, ATTR_START: session.start.isoformat()}
 
 
 async def _stop(call: ServiceCall) -> ServiceResponse:
     coordinator = get_coordinator(call.hass)
+    feedback = call.data[ATTR_FEEDBACK] and coordinator.assistant is not None
+    current = coordinator.open_session
+    if current is None and feedback:
+        # A tap on the watch should answer, not fail
+        await coordinator.assistant.async_not_running_feedback()
+        return {"sitzungen": []}
     entries = await coordinator.async_stop(call.data.get(ATTR_TIME), Source.SERVICE)
+    if feedback and current is not None:
+        await coordinator.assistant.async_stamp_feedback("stop", current.location, Source.SERVICE)
     return {"sitzungen": [e.id for e in entries]}
 
 
@@ -285,6 +305,37 @@ async def _create_dashboard(call: ServiceCall) -> ServiceResponse:
     return {ATTR_URL_PATH: url_path, "link": f"/{url_path}/0", "konfiguration": config}
 
 
+STATUS_SCHEMA = vol.Schema({vol.Optional(ATTR_NOTIFY, default=True): cv.boolean})
+
+
+async def _status(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    coordinator.publish()  # fresh to the minute
+    info = status_info(coordinator.data, call.hass.config.language)
+    notified = False
+    if call.data[ATTR_NOTIFY] and coordinator.assistant is not None:
+        notified = await coordinator.assistant.async_status_notification(info)
+    return {**info, "benachrichtigt": notified}
+
+
+CREATE_SCRIPTS_SCHEMA = vol.Schema({vol.Optional(ATTR_CONFIG_ONLY, default=False): cv.boolean})
+
+
+async def _create_scripts(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    get_coordinator(hass)
+    if call.data[ATTR_CONFIG_ONLY]:
+        return {"konfiguration": build_scripts(hass.config.language)}
+    try:
+        return await async_create_scripts(hass, hass.config.language)
+    except ScriptsError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key=err.key,
+            translation_placeholders={"error": err.error} if err.error else None,
+        ) from err
+
+
 _SERVICES: dict[
     str, tuple[Callable[[ServiceCall], Awaitable[Any]], vol.Schema, SupportsResponse]
 ] = {
@@ -303,6 +354,12 @@ _SERVICES: dict[
     SERVICE_CREATE_DASHBOARD: (
         _create_dashboard,
         CREATE_DASHBOARD_SCHEMA,
+        SupportsResponse.OPTIONAL,
+    ),
+    SERVICE_STATUS: (_status, STATUS_SCHEMA, SupportsResponse.OPTIONAL),
+    SERVICE_CREATE_SCRIPTS: (
+        _create_scripts,
+        CREATE_SCRIPTS_SCHEMA,
         SupportsResponse.OPTIONAL,
     ),
 }

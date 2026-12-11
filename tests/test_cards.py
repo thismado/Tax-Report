@@ -27,7 +27,7 @@ async def test_cards_are_served(
     await setup_integration()
     urls = [url for url in hass.data[DATA_EXTRA_MODULE_URL].urls if url.startswith(CARDS_URL)]
     assert len(urls) == 1
-    assert "?v=0.3.0-" in urls[0]
+    assert "?v=0.4.0-" in urls[0]
 
     client = await hass_client_no_auth()
     response = await client.get(urls[0])
@@ -75,9 +75,9 @@ async def test_reload_notice_once_per_version(
     assert RELOAD_NOTIFICATION_ID not in _notifications(hass)
 
     # a new version of the module: shown again
-    hass.data[DATA_CARDS_VERSION] = "0.4.0-1"
+    hass.data[DATA_CARDS_VERSION] = "0.5.0-1"
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert RELOAD_NOTIFICATION_ID in _notifications(hass)
     stored = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.storage.state
-    assert stored[STATE_CARDS_VERSION] == "0.4.0-1"
+    assert stored[STATE_CARDS_VERSION] == "0.5.0-1"

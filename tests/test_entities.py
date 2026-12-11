@@ -38,7 +38,7 @@ async def test_devices_and_entities(
     assert len(devices) == 3
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     domains = sorted(e.domain for e in entities)
-    assert domains.count("sensor") == 10 + 2 * 12
+    assert domains.count("sensor") == 11 + 2 * 12
     assert domains.count("switch") == 4 + 9
     assert domains.count("number") == 1
     assert domains.count("time") == 2
@@ -166,6 +166,7 @@ GERMAN_ENTITY_IDS = {
     "sensor.arbeitszeit_aktuelle_sitzung",
     "sensor.arbeitszeit_heute",
     "sensor.arbeitszeit_jahr",
+    "sensor.arbeitszeit_kurzstatus",
     "sensor.arbeitszeit_monat",
     "sensor.arbeitszeit_offene_vorschlage",
     "sensor.arbeitszeit_saldo_jahr",

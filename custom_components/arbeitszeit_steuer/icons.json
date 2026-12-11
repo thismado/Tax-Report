@@ -147,6 +147,9 @@
       "target_reached": {
         "default": "mdi:flag-checkered"
       },
+      "summary": {
+        "default": "mdi:briefcase-clock-outline"
+      },
       "home_office_days": {
         "default": "mdi:home-account"
       },
@@ -212,6 +215,12 @@
     },
     "create_dashboard": {
       "service": "mdi:view-dashboard-edit"
+    },
+    "status": {
+      "service": "mdi:briefcase-clock-outline"
+    },
+    "create_scripts": {
+      "service": "mdi:script-text-play"
     }
   }
 }

@@ -8,7 +8,7 @@
  * Renamed entity ids, other names, areas or languages keep working.
  */
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const DOMAIN = "arbeitszeit_steuer";
 const LOCATIONS = ["homeoffice", "office", "business_trip"];
 const DAY_TYPES = ["homeoffice", "office", "business_trip", "vacation", "sick", "free"];

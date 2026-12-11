@@ -492,6 +492,9 @@
       "target_reached": {
         "name": "Target reached at"
       },
+      "summary": {
+        "name": "Short status"
+      },
       "home_office_days": {
         "name": "Home office days",
         "unit_of_measurement": "days"
@@ -549,6 +552,10 @@
         "zeitpunkt": {
           "name": "Time",
           "description": "Time (today) like 8:05, or date and time. Empty = now."
+        },
+        "rueckmeldung": {
+          "name": "Feedback",
+          "description": "Confirmation as a notification on the phone, e.g. for scripts on the watch."
         }
       }
     },
@@ -559,6 +566,10 @@
         "zeitpunkt": {
           "name": "Time",
           "description": "Time (today) or date and time. Empty = now."
+        },
+        "rueckmeldung": {
+          "name": "Feedback",
+          "description": "Confirmation as a notification on the phone. Without a running session it answers \"Not clocked in\" instead of failing."
         }
       }
     },
@@ -715,6 +726,26 @@
           "description": "Create nothing, only return the configuration to paste into an own dashboard."
         }
       }
+    },
+    "status": {
+      "name": "Status",
+      "description": "Today's working time, location and target time as a response and as a notification, e.g. for Siri or the watch.",
+      "fields": {
+        "benachrichtigen": {
+          "name": "Notify",
+          "description": "Also send the status to the phone (configured Companion app service)."
+        }
+      }
+    },
+    "create_scripts": {
+      "name": "Create scripts for the Companion app",
+      "description": "Creates five scripts (home office, office, business trip, clock out, status) for widgets, watch, CarPlay and Siri. Existing scripts stay as they are.",
+      "fields": {
+        "nur_konfiguration": {
+          "name": "Configuration only",
+          "description": "Create nothing, only return the scripts to copy."
+        }
+      }
     }
   },
   "exceptions": {
@@ -795,6 +826,15 @@
     },
     "dashboard_failed": {
       "message": "The dashboard could not be created: {error}"
+    },
+    "scripts_not_loaded": {
+      "message": "Scripts are not set up in Home Assistant (is \"script: !include scripts.yaml\" missing in configuration.yaml?). With \"Configuration only\" you get the scripts to copy."
+    },
+    "scripts_file_unreadable": {
+      "message": "The file scripts.yaml could not be read: {error}. With \"Configuration only\" you get the scripts to copy."
+    },
+    "scripts_not_included": {
+      "message": "The scripts are now in scripts.yaml but are not loaded ({error}). Is \"script: !include scripts.yaml\" in configuration.yaml?"
     }
   },
   "issues": {
