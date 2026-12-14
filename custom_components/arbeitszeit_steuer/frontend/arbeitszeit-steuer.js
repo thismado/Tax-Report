@@ -884,9 +884,13 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
     this.shadowRoot.querySelectorAll("[data-info]").forEach((node) =>
       node.addEventListener("click", () => this._moreInfo(node.dataset.info))
     );
+    // Locations go through the select "Heute" as well: starting work resets
+    // a vacation/sick/free day set by hand (fallback: the start action)
     this.shadowRoot.querySelectorAll("[data-start]").forEach((node) =>
       node.addEventListener("click", () =>
-        this._call("start", { ort: node.dataset.start })
+        mode
+          ? this._choose(node.dataset.start)
+          : this._call("start", { ort: node.dataset.start })
       )
     );
     this.shadowRoot
@@ -894,18 +898,20 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
       ?.addEventListener("click", () => this._call("stop", {}));
     // vacation/sick/free through the select "Heute" (ends a running session)
     this.shadowRoot.querySelectorAll("[data-absence]").forEach((node) =>
-      node.addEventListener("click", () =>
-        this._call(
-          "select_option",
-          { entity_id: this.entityId("today_mode"), option: node.dataset.absence },
-          "select"
-        )
-      )
+      node.addEventListener("click", () => this._choose(node.dataset.absence))
     );
     this.shadowRoot.querySelector("[data-day-type]")?.addEventListener("click", (ev) => {
       ev.preventDefault();
       this._moreInfo("day_type_today");
     });
+  }
+
+  _choose(option) {
+    return this._call(
+      "select_option",
+      { entity_id: this.entityId("today_mode"), option },
+      "select"
+    );
   }
 
   async _call(service, data, domain = DOMAIN) {

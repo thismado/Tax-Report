@@ -256,9 +256,25 @@ async function testGerman(page) {
   assert.deepEqual(await lastCall(page), {
     type: "call_service", domain: "arbeitszeit_steuer", service: "stop", service_data: {},
   });
+  // locations go through the select "Heute"
   await click(page, "status-card", "[data-start=homeoffice]");
   await settle(page);
-  assert.deepEqual((await lastCall(page)).service_data, { ort: "homeoffice" });
+  assert.deepEqual(await lastCall(page), {
+    type: "call_service", domain: "select", service: "select_option",
+    service_data: { entity_id: "select.arbeitszeit_heute", option: "homeoffice" },
+  });
+  // without the select (older backend): the start action
+  await page.evaluate(() => window.pushMap({ ...window.lastMap, today_mode: null }));
+  await settle(page);
+  assert.doesNotMatch(await text(page, "status-card"), /Urlaub/);
+  await click(page, "status-card", "[data-start=homeoffice]");
+  await settle(page);
+  assert.deepEqual(await lastCall(page), {
+    type: "call_service", domain: "arbeitszeit_steuer", service: "start",
+    service_data: { ort: "homeoffice" },
+  });
+  await page.evaluate(() => window.pushMap(window.lastMap));
+  await settle(page);
 
   // day line and absences through the select "Heute"
   assert.match(status, /Tag: Automatisch \(Büro\) · Ändern/);

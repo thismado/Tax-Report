@@ -489,7 +489,7 @@ Sitzungen. Von Hand setzt du ihn nur für Urlaub, Krank und Frei oder für eine
 steuerliche Korrektur (z. B. Büro-Sitzung, die als Dienstreise zählen soll).
 Die Status-Karte zeigt ihn als „Tag: Automatisch (Büro)“ mit „Ändern“.
 
-Startest du über „Heute“ eine Sitzung an einem Tag, den du von Hand auf
+Startest du über „Heute“ oder die Ort-Knöpfe der Status-Karte eine Sitzung an einem Tag, den du von Hand auf
 Urlaub, Krank oder Frei gesetzt hattest, geht der Tagestyp zurück auf
 „Automatisch“. Eine Korrektur auf Büro, Homeoffice oder Dienstreise bleibt.
 
