@@ -41,16 +41,7 @@ views:
     - type: custom:arbeitszeit-steuer-entity-card
       card:
         type: tile
-        entity: '@work_location'
-        features:
-        - type: select-options
-      grid_options:
-        columns: 6
-        rows: 2
-    - type: custom:arbeitszeit-steuer-entity-card
-      card:
-        type: tile
-        entity: '@day_type_today'
+        entity: '@today_mode'
         features:
         - type: select-options
       grid_options:
