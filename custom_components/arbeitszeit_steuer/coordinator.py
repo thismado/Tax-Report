@@ -17,10 +17,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ABSENCE_DAY_TYPES,
     CLOSING_HOUR,
     CLOSING_MINUTE,
     CONF_ODOMETER_SENSOR,
     DOMAIN,
+    TODAY_OFF,
     DayType,
     Location,
     Source,
@@ -516,6 +518,33 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             await self.async_start(location, source=source)
         else:
             self.publish()
+
+    async def async_set_today(self, mode: str, source: Source = Source.UI) -> None:
+        """One choice for today (select "Heute", ``TODAY_MODES``).
+
+        A location starts or switches the session; a vacation/sick/free day
+        set by the user is reset to automatic, because work is starting.
+        ``off`` ends the running session (nothing to do without one).
+        Vacation, sick or free ends the running session and sets the day type.
+        """
+        today = self.today()
+        if mode in Location:
+            location = Location(mode)
+            self.storage.state["preferred_location"] = location.value
+            await self.storage.async_save_state()
+            if self.ledger.user_day_type(today) in ABSENCE_DAY_TYPES:
+                await self.async_set_day_type(today, None, source=source)
+            current = self.open_session
+            if current is None or current.location != location:
+                await self.async_start(location, source=source)
+            else:
+                self.publish()
+            return
+        day_type = None if mode == TODAY_OFF else DayType(mode)
+        if self.open_session is not None:
+            await self.async_stop(source=source)
+        if day_type is not None:
+            await self.async_set_day_type(today, day_type, source=source)
 
     async def async_apple_home(self, location: Location, turn_on: bool) -> None:
         """Stamp directly from an Apple Home switch and send feedback."""

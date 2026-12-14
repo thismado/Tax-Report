@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.file import write_utf8_file_atomic
 from homeassistant.util.yaml import dump, load_yaml
 
-from .const import DOMAIN, DayType, Location
+from .const import DOMAIN, TODAY_OFF, DayType, Location
 from .logic.time_input import format_hhmm
 
 if TYPE_CHECKING:
@@ -86,6 +86,7 @@ UNRECORDED: Final = frozenset(
         "saldo_woche_h",
         "tagestyp",
         "ausstempeln_vergessen",
+        "modus",
         "zeile_1",
         "zeile_2",
         "zeile_3",
@@ -106,6 +107,23 @@ def _clock(value: datetime | None) -> str | None:
 
 def _signed(minutes: int) -> str:
     return ("+" if minutes >= 0 else "") + format_hhmm(minutes)
+
+
+def today_mode(data: ArbeitszeitData) -> str:
+    """Option of the select "Heute" (``TODAY_MODES``).
+
+    The running session's location, else an absence (vacation/sick/free, set
+    or from a calendar), else ``free`` on public holidays and days off, else
+    ``off`` (not clocked in).
+    """
+    if (session := data.open_session) is not None:
+        return session.location.value
+    status = data.status
+    if status.absence is not None:
+        return status.absence.value
+    if status.holiday or not status.scheduled:
+        return DayType.FREE.value
+    return TODAY_OFF
 
 
 def status_info(data: ArbeitszeitData, language: str | None) -> dict[str, Any]:
@@ -167,6 +185,7 @@ def status_info(data: ArbeitszeitData, language: str | None) -> dict[str, Any]:
         "saldo_woche_h": round(data.saldo_week / 60, 2),
         "tagestyp": summary.day_type.value,
         "ausstempeln_vergessen": data.forgotten,
+        "modus": today_mode(data),
     }
 
 

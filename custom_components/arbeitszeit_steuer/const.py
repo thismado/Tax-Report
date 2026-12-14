@@ -39,6 +39,18 @@ class DayType(StrEnum):
     SICK = "sick"
 
 
+# Options of the select "Heute": a location, not clocked in, or an absence
+TODAY_OFF: Final = "off"
+TODAY_MODES: Final = (
+    Location.HOMEOFFICE.value,
+    Location.OFFICE.value,
+    Location.BUSINESS_TRIP.value,
+    TODAY_OFF,
+    DayType.VACATION.value,
+    DayType.SICK.value,
+    DayType.FREE.value,
+)
+
 WORK_DAY_TYPES: Final = frozenset({DayType.HOMEOFFICE, DayType.OFFICE, DayType.BUSINESS_TRIP})
 ABSENCE_DAY_TYPES: Final = frozenset({DayType.FREE, DayType.VACATION, DayType.SICK})
 

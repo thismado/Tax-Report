@@ -395,8 +395,12 @@ folgen der Systemsprache (Deutsch oder Englisch).
 | `eingestempelt`, `ort`, `ort_text`, `seit` | true, office, Büro, 08:05 | Laufende Sitzung |
 | `saldo_woche` / `saldo_woche_h` | +1:15 / 1.25 | Saldo der Woche bis gestern |
 | `tagestyp` | office | Tagestyp heute |
+| `modus` | office | Wert der Auswahl „Heute“: Ort, `off`, `vacation`, `sick` oder `free` |
 | `ausstempeln_vergessen` | false | Sitzung läuft zu lange |
 | `kurzstatus` | true | Merkmal, an dem die Vorlagen den Sensor finden |
+
+Automationen, die auf den Arbeitsstatus reagieren (Heizung, Licht,
+Zuhause-Modus), stehen in [Beispiel-Automationen](automationen.md).
 
 Die Zeilen ändern sich jede Minute. Sie werden deshalb **nicht im Verlauf
 gespeichert**; nur der Zustand ist im Verlauf zu sehen.

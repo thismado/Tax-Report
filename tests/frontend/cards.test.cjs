@@ -42,6 +42,8 @@ const PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     },
   });
   window.calls = [];
+  window.moreInfo = [];
+  document.addEventListener("hass-more-info", (ev) => window.moreInfo.push(ev.detail.entityId));
   window.mapListeners = [];
   window.settingsListeners = [];
   window.subscriptions = [];
@@ -71,6 +73,8 @@ const STATES = {
   },
   "sensor.arbeitszeit_saldo_woche": { state: "-1.25", attributes: {} },
   "binary_sensor.arbeitszeit_ausstempeln_vergessen": { state: "off", attributes: {} },
+  "select.arbeitszeit_heute": { state: "office", attributes: {} },
+  "select.arbeitszeit_tagestyp_heute": { state: "office", attributes: { gesetzt: "automatic" } },
   "sensor.arbeitszeit_offene_vorschlage": {
     state: "1",
     attributes: {
@@ -105,6 +109,8 @@ const MAP = {
   target_reached: "sensor.arbeitszeit_soll_erreicht_um",
   saldo_week: "sensor.arbeitszeit_saldo_woche",
   forgotten: "binary_sensor.arbeitszeit_ausstempeln_vergessen",
+  today_mode: "select.arbeitszeit_heute",
+  day_type_today: "select.arbeitszeit_tagestyp_heute",
   open_suggestions: "sensor.arbeitszeit_offene_vorschlage",
   "tax_current.company_car_trips": "sensor.steuer_fahrten",
   "tax_current.remaining_trips": "sensor.steuer_rest",
@@ -135,6 +141,8 @@ async function setup(page, language) {
   await page.evaluate(
     ({ states, map, day, language }) => {
       window.dayData = day;
+      window.lastMap = map;
+      window.initialStates = states;
       window.hass = {
         states,
         language,
@@ -248,9 +256,75 @@ async function testGerman(page) {
   assert.deepEqual(await lastCall(page), {
     type: "call_service", domain: "arbeitszeit_steuer", service: "stop", service_data: {},
   });
+  // locations go through the select "Heute"
   await click(page, "status-card", "[data-start=homeoffice]");
   await settle(page);
-  assert.deepEqual((await lastCall(page)).service_data, { ort: "homeoffice" });
+  assert.deepEqual(await lastCall(page), {
+    type: "call_service", domain: "select", service: "select_option",
+    service_data: { entity_id: "select.arbeitszeit_heute", option: "homeoffice" },
+  });
+  // without the select (older backend): the start action
+  await page.evaluate(() => window.pushMap({ ...window.lastMap, today_mode: null }));
+  await settle(page);
+  assert.doesNotMatch(await text(page, "status-card"), /Urlaub/);
+  await click(page, "status-card", "[data-start=homeoffice]");
+  await settle(page);
+  assert.deepEqual(await lastCall(page), {
+    type: "call_service", domain: "arbeitszeit_steuer", service: "start",
+    service_data: { ort: "homeoffice" },
+  });
+  await page.evaluate(() => window.pushMap(window.lastMap));
+  await settle(page);
+
+  // day line and absences through the select "Heute"
+  assert.match(status, /Tag: Automatisch \(Büro\) · Ändern/);
+  assert.match(status, /Urlaub/);
+  assert.match(status, /Krank/);
+  await click(page, "status-card", "[data-absence=vacation]");
+  await settle(page);
+  assert.deepEqual(await lastCall(page), {
+    type: "call_service", domain: "select", service: "select_option",
+    service_data: { entity_id: "select.arbeitszeit_heute", option: "vacation" },
+  });
+  await click(page, "status-card", "[data-day-type]");
+  assert.deepEqual(await page.evaluate(() => window.moreInfo), [
+    "select.arbeitszeit_tagestyp_heute",
+  ]);
+  await page.evaluate(() => {
+    window.setHass({
+      states: {
+        ...window.hass.states,
+        "sensor.arbeitszeit_aktuelle_sitzung": { state: "unknown", attributes: {} },
+        "select.arbeitszeit_heute": { state: "vacation", attributes: {} },
+        "select.arbeitszeit_tagestyp_heute": { state: "vacation", attributes: { gesetzt: "vacation" } },
+      },
+    });
+  });
+  await settle(page);
+  assert.match(await text(page, "status-card"), /Tag: Urlaub \(eingetragen\)/);
+  const absence = await page.evaluate(() => {
+    const root = document.getElementById("status-card").shadowRoot;
+    const state = (key) => {
+      const node = root.querySelector(`[data-absence=${key}]`);
+      return `${node.className}:${node.disabled}`;
+    };
+    return { vacation: state("vacation"), sick: state("sick") };
+  });
+  assert.deepEqual(absence, { vacation: "primary:true", sick: ":false" });
+  // a renamed select is used as well
+  await page.evaluate(() => {
+    window.setHass({
+      states: { ...window.hass.states, "select.my_today": { state: "office", attributes: {} } },
+    });
+    window.pushMap({ ...window.lastMap, today_mode: "select.my_today" });
+  });
+  await settle(page);
+  await click(page, "status-card", "[data-absence=sick]");
+  await settle(page);
+  assert.equal((await lastCall(page)).service_data.entity_id, "select.my_today");
+  await page.evaluate(() => window.setHass({ states: window.initialStates }));
+  await page.evaluate(() => window.pushMap(window.lastMap));
+  await settle(page);
 
   // suggestions
   assert.match(await text(page, "suggestions-card"), /Homeoffice ab 08:12\?/);
@@ -360,6 +434,8 @@ async function testEnglish(page) {
   assert.match(status, /Office since 07:58/);
   assert.match(status, /6\.5 h/);
   assert.match(status, /Done for today/);
+  assert.match(status, /Day: Automatic \(Office\) · Change/);
+  assert.match(status, /Vacation/);
   const suggestions = await text(page, "suggestions-card");
   assert.match(suggestions, /Confirm \(08:12\)/);
   assert.match(suggestions, /Other time/);

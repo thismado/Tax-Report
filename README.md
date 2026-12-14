@@ -32,6 +32,7 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - [Dashboard](#dashboard)
 - [Arbeitszeit, Pausen und Saldo](#arbeitszeit-pausen-und-saldo)
 - [Tagestyp, Feiertage und Abwesenheit](#tagestyp-feiertage-und-abwesenheit)
+- [Beispiel-Automationen](docs/automationen.md)
 - [Steuer](#steuer)
 - [Services](#services)
 - [Export und Import](#export-und-import)
@@ -43,7 +44,8 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 ## Funktionen
 
 - **Stempeln** per Dashboard, Schalter, Apple Home, Service oder
-  Benachrichtigung. Mehrere Sitzungen je Tag; Sitzungen über Mitternacht
+  Benachrichtigung. Die Auswahl **„Heute“** fasst alles in einem Wert:
+  Homeoffice, Büro, Dienstreise, nicht eingestempelt, Urlaub, Krank oder Frei. Mehrere Sitzungen je Tag; Sitzungen über Mitternacht
   werden am Tageswechsel geteilt.
 - **Erkennung** von Homeoffice (Laptop im Heimnetz), Büro (Zone) und
   Dienstreise (Kalender-Stichwort oder Entfernung). Erkennung stempelt nicht
@@ -76,6 +78,8 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
   für Widgets, Kontrollzentrum, Action-Button, Apple Watch, CarPlay und Siri.
   Jeder Stempel wird bestätigt. Der Sensor „Kurzstatus“ liefert fertige
   Textzeilen für Widgets und Komplikationen.
+- **Automationen**: Heizung, Licht oder ein Zuhause-Modus können dem
+  Arbeitsstatus folgen; [Beispiele zum Kopieren](docs/automationen.md).
 - **Export** als CSV (Numbers/Excel) und **Import** der CSV-Dateien des alten
   YAML-Pakets.
 - Append-only-Journal: Korrekturen überschreiben nichts, das Original bleibt
@@ -160,6 +164,7 @@ trotzdem (siehe [Dashboard](#dashboard)).
 | Entität | Bedeutung |
 | --- | --- |
 | `switch.arbeitszeit_arbeit_aktiv` | Ein = eingestempelt (am gewählten Ort), Aus = ausstempeln |
+| `select.arbeitszeit_heute` | Eine Wahl für heute: Ort startet oder wechselt die Sitzung, „Nicht eingestempelt“ stempelt aus, Urlaub/Krank/Frei stempelt aus und trägt den Tag ein. Zeigt den aktuellen Stand |
 | `select.arbeitszeit_arbeitsort` | Ort der laufenden bzw. nächsten Sitzung; Wechsel startet eine neue Sitzung |
 | `select.arbeitszeit_tagestyp_heute` | Automatisch, Homeoffice, Büro, Dienstreise, Urlaub, Krank, Frei |
 | `switch.arbeitszeit_stempel_homeoffice` / `_buro` / `_dienstreise` | Für Apple Home: Ein = Start, Aus = Ende, mit Rückmeldung |
@@ -398,7 +403,7 @@ eintragen. Unter „Karte hinzufügen“ findest du sie als „Arbeitszeit: …�
 
 | Karte | Inhalt | Optionen |
 | --- | --- | --- |
-| `custom:arbeitszeit-steuer-status-card` | Eingestempelt seit, Netto heute, „Soll erreicht“, Saldo Woche, Sitzungen, Dienstwagen-Ankunft; Buttons Homeoffice, Büro, Dienstreise, Feierabend | `title`, `show_buttons: false` |
+| `custom:arbeitszeit-steuer-status-card` | Eingestempelt seit, Netto heute, „Soll erreicht“, Saldo Woche, Sitzungen, Dienstwagen-Ankunft, Tagestyp mit „Ändern“; Buttons Homeoffice, Büro, Dienstreise, Feierabend sowie Urlaub, Krank, Frei | `title`, `show_buttons: false` |
 | `custom:arbeitszeit-steuer-suggestions-card` | Offene Vorschläge mit denselben Antworten wie die Benachrichtigung, inkl. „Andere Zeit …“ und „Zeiten korrigieren …“; ohne Vorschlag unsichtbar | `title`, `show_empty: true` |
 | `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen) und **Export** | `title`, `tab: day_type` |
 | `custom:arbeitszeit-steuer-tax-card` | 180-Fahrten-Anzeige (grün unter 150, gelb ab 150, rot ab 180), Tage und Beträge, Hinweis „keine Steuerberatung“ | `year: current` oder `previous`, `warning: 150` |
@@ -433,7 +438,7 @@ deaktiviert, blendet sich die Karte aus.
 | `work_today`, `work_week`, `work_month`, `work_year` | Netto heute, Woche, Monat, Jahr |
 | `saldo_week`, `saldo_month`, `saldo_year` | Saldo |
 | `current_session`, `target_reached`, `open_suggestions` | Laufende Sitzung, Soll erreicht um, offene Vorschläge |
-| `work_active`, `work_location`, `day_type_today` | Arbeit aktiv, Arbeitsort, Tagestyp heute |
+| `today_mode`, `work_active`, `work_location`, `day_type_today` | Heute, Arbeit aktiv, Arbeitsort, Tagestyp heute |
 | `apple_home_homeoffice`, `apple_home_office`, `apple_home_business_trip` | Stempel-Schalter für Apple Home |
 | `workday_today`, `forgotten` | Heute Arbeitstag, Ausstempeln vergessen |
 | `daily_target_hours`, `workday_mon` … `workday_sun`, `break_auto`, `reminder_time`, `evening_enabled`, `evening_time` | Einstellungen: Tagessoll, Arbeitstage, Pausenabzug, „Vergessen?“, Abendfrage |
@@ -466,6 +471,29 @@ Weg von Hand. Die Karten funktionieren trotzdem.
   bisherigen Sitzungen werden angerechnet, Lücken zählen als Pause.
 
 ## Tagestyp, Feiertage und Abwesenheit
+
+### Arbeitsort und Tagestyp
+
+Beides gibt es, weil es Verschiedenes beschreibt:
+
+| | Arbeitsort | Tagestyp |
+| --- | --- | --- |
+| Gilt für | eine **Sitzung** | einen **Kalendertag** |
+| Wie oft | mehrere je Tag (z. B. 8–12 Büro, 13–17 Homeoffice) | einer je Tag |
+| Werte | Büro, Homeoffice, Dienstreise | dazu Urlaub, Krank, Frei |
+| Wofür | Stempeln, Arbeitszeit | Steuer: Homeoffice-, Büro-, Dienstreise- und Dienstwagentage |
+
+Im Alltag brauchst du nur die Auswahl **„Heute“** bzw. die Knöpfe der
+Status-Karte. Der Tagestyp steht auf „Automatisch“ und ergibt sich aus den
+Sitzungen. Von Hand setzt du ihn nur für Urlaub, Krank und Frei oder für eine
+steuerliche Korrektur (z. B. Büro-Sitzung, die als Dienstreise zählen soll).
+Die Status-Karte zeigt ihn als „Tag: Automatisch (Büro)“ mit „Ändern“.
+
+Startest du über „Heute“ oder die Ort-Knöpfe der Status-Karte eine Sitzung an einem Tag, den du von Hand auf
+Urlaub, Krank oder Frei gesetzt hattest, geht der Tagestyp zurück auf
+„Automatisch“. Eine Korrektur auf Büro, Homeoffice oder Dienstreise bleibt.
+
+### Regeln
 
 Ohne manuelle Wahl ergibt sich der Tagestyp aus den Sitzungen. Es gilt
 **Büro vor Dienstreise vor Homeoffice**: Eine Büro-Sitzung macht den Tag zum
@@ -533,7 +561,9 @@ Mögliche Antworten für `respond_suggestion`: `confirm`, `minus_15`,
 `8:00-12:00, 12:30-16:45`). Die IDs von Sitzungen und Pausen zeigt die
 Korrektur-Karte.
 
-Beispiel-Automation, die beim Verlassen des Hauses nach 18 Uhr ausstempelt:
+Weitere Beispiele, etwa Heizung, Zuhause-Modus und Urlaubsmodus, stehen in
+[docs/automationen.md](docs/automationen.md). Beispiel-Automation, die beim
+Verlassen des Hauses nach 18 Uhr ausstempelt:
 
 ```yaml
 automation:

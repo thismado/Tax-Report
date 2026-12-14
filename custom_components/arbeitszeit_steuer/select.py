@@ -8,7 +8,8 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DayType, Location, Source
+from .companion import today_mode
+from .const import TODAY_MODES, DayType, Location, Source
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .entity import DEVICE_WORK, ArbeitszeitEntity
 
@@ -64,6 +65,25 @@ class DayTypeSelect(ArbeitszeitEntity, SelectEntity):
         )
 
 
+class TodaySelect(ArbeitszeitEntity, SelectEntity):
+    """One choice for today: location, not clocked in, vacation, sick or free."""
+
+    _attr_options = list(TODAY_MODES)
+
+    def __init__(self, coordinator: ArbeitszeitCoordinator) -> None:
+        """Initialise."""
+        super().__init__(coordinator, DEVICE_WORK, "today_mode")
+
+    @property
+    def current_option(self) -> str:
+        """Running location, absence, free day or not clocked in."""
+        return today_mode(self.coordinator.data)
+
+    async def async_select_option(self, option: str) -> None:
+        """Start, switch or stop the session, or set an absence."""
+        await self.coordinator.async_set_today(option, Source.UI)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ArbeitszeitConfigEntry,
@@ -71,4 +91,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up the selects."""
     coordinator = entry.runtime_data
-    async_add_entities([LocationSelect(coordinator), DayTypeSelect(coordinator)])
+    async_add_entities(
+        [TodaySelect(coordinator), LocationSelect(coordinator), DayTypeSelect(coordinator)]
+    )

@@ -385,6 +385,18 @@
       }
     },
     "select": {
+      "today_mode": {
+        "name": "Heute",
+        "state": {
+          "homeoffice": "Homeoffice",
+          "office": "Büro",
+          "business_trip": "Dienstreise",
+          "off": "Nicht eingestempelt",
+          "vacation": "Urlaub",
+          "sick": "Krank",
+          "free": "Frei"
+        }
+      },
       "work_location": {
         "name": "Arbeitsort",
         "state": {

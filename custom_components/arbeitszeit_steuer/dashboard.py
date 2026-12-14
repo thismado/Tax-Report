@@ -131,8 +131,7 @@ def build_dashboard_config(language: str | None) -> dict[str, Any]:
                 "type": "grid",
                 "cards": [
                     _heading(t["switches"]),
-                    _tile("work_location", features=[{"type": "select-options"}]),
-                    _tile("day_type_today", features=[{"type": "select-options"}]),
+                    _tile("today_mode", features=[{"type": "select-options"}]),
                     _tile("workday_today"),
                     _tile("forgotten"),
                     _tile("apple_home_homeoffice"),

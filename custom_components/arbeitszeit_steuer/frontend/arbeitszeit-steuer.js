@@ -8,7 +8,7 @@
  * Renamed entity ids, other names, areas or languages keep working.
  */
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const DOMAIN = "arbeitszeit_steuer";
 const LOCATIONS = ["homeoffice", "office", "business_trip"];
 const DAY_TYPES = ["homeoffice", "office", "business_trip", "vacation", "sick", "free"];
@@ -16,6 +16,12 @@ const LOCATION_ICONS = {
   homeoffice: "mdi:home-account",
   office: "mdi:office-building",
   business_trip: "mdi:airplane",
+};
+const ABSENCES = ["vacation", "sick", "free"];
+const ABSENCE_ICONS = {
+  vacation: "mdi:beach",
+  sick: "mdi:emoticon-sick-outline",
+  free: "mdi:calendar-blank",
 };
 
 // ---------------------------------------------------------------------------
@@ -38,6 +44,9 @@ const STRINGS = {
     forgotten: "Ausstempeln vergessen?",
     overridden: "Eingetragen war {old}; durch die Sitzungen zählt der Tag als {new}.",
     stop: "Feierabend",
+    day_line: "Tag",
+    entered: "eingetragen",
+    change: "Ändern",
     homeoffice: "Homeoffice",
     office: "Büro",
     business_trip: "Dienstreise",
@@ -156,6 +165,9 @@ const STRINGS = {
     forgotten: "Forgot to clock out?",
     overridden: "It was entered as {old}; because of the sessions the day counts as {new}.",
     stop: "Done for today",
+    day_line: "Day",
+    entered: "set",
+    change: "Change",
     homeoffice: "Home office",
     office: "Office",
     business_trip: "Business trip",
@@ -747,6 +759,8 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
       "saldo_week",
       "forgotten",
       "workday_today",
+      "today_mode",
+      "day_type_today",
     ];
   }
 
@@ -779,6 +793,15 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
       : `<span class="chip">${esc(this.t("not_running"))}</span>`;
 
     const lines = [];
+    const dayType = this.stateOf("day_type_today");
+    if (dayType && DAY_TYPES.includes(dayType.state)) {
+      const set = dayType.attributes.gesetzt;
+      const value = DAY_TYPES.includes(set)
+        ? `${this.t(set)} (${this.t("entered")})`
+        : `${this.t("automatic")} (${this.t(dayType.state)})`;
+      lines.push(`<div><b>${esc(this.t("day_line"))}:</b> ${esc(value)} ·
+        <a href="#" data-day-type>${esc(this.t("change"))}</a></div>`);
+    }
     if (attrs.sitzungen_text) {
       lines.push(`<div><b>${esc(this.t("sessions"))}:</b> ${esc(attrs.sitzungen_text)}</div>`);
     }
@@ -803,6 +826,16 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
       lines.push(`<div class="warning">⚠ ${esc(this.t("forgotten"))}</div>`);
     }
 
+    const mode = this.stateOf("today_mode");
+    const absences = mode
+      ? `<div class="buttons">
+          ${ABSENCES.map(
+            (key) => `<button data-absence="${key}" class="${key === mode.state ? "primary" : ""}"
+              ${key === mode.state ? "disabled" : ""}>
+              <ha-icon icon="${ABSENCE_ICONS[key]}"></ha-icon>${esc(this.t(key))}</button>`
+          ).join("")}
+        </div>`
+      : "";
     const buttons =
       this._config.show_buttons === false
         ? ""
@@ -814,7 +847,7 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
           ).join("")}
           <button data-stop ${running ? "" : "disabled"}>
             <ha-icon icon="mdi:stop-circle-outline"></ha-icon>${esc(this.t("stop"))}</button>
-        </div>`;
+        </div>${absences}`;
 
     this.shadowRoot.innerHTML = `
       <style>${BASE_STYLE}
@@ -823,6 +856,8 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
           background: var(--secondary-background-color); cursor: pointer; }
         .stat .big { font-size: 1.5em; font-weight: 500; font-variant-numeric: tabular-nums; }
         .lines { margin-top: 12px; display: grid; gap: 4px; }
+        .lines a { color: var(--primary-color); }
+        .buttons + .buttons { margin-top: 8px; }
       </style>
       <ha-card>
         <div class="header">
@@ -849,20 +884,41 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
     this.shadowRoot.querySelectorAll("[data-info]").forEach((node) =>
       node.addEventListener("click", () => this._moreInfo(node.dataset.info))
     );
+    // Locations go through the select "Heute" as well: starting work resets
+    // a vacation/sick/free day set by hand (fallback: the start action)
     this.shadowRoot.querySelectorAll("[data-start]").forEach((node) =>
       node.addEventListener("click", () =>
-        this._call("start", { ort: node.dataset.start })
+        mode
+          ? this._choose(node.dataset.start)
+          : this._call("start", { ort: node.dataset.start })
       )
     );
     this.shadowRoot
       .querySelector("[data-stop]")
       ?.addEventListener("click", () => this._call("stop", {}));
+    // vacation/sick/free through the select "Heute" (ends a running session)
+    this.shadowRoot.querySelectorAll("[data-absence]").forEach((node) =>
+      node.addEventListener("click", () => this._choose(node.dataset.absence))
+    );
+    this.shadowRoot.querySelector("[data-day-type]")?.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      this._moreInfo("day_type_today");
+    });
   }
 
-  async _call(service, data) {
+  _choose(option) {
+    return this._call(
+      "select_option",
+      { entity_id: this.entityId("today_mode"), option },
+      "select"
+    );
+  }
+
+  async _call(service, data, domain = DOMAIN) {
     const error = this.shadowRoot.querySelector(".error");
     try {
-      await callService(this._hass, service, data);
+      if (domain === DOMAIN) await callService(this._hass, service, data);
+      else await this._hass.callWS({ type: "call_service", domain, service, service_data: data });
       if (error) error.hidden = true;
     } catch (err) {
       if (error) {
