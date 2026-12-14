@@ -12,6 +12,18 @@
       }
     },
     "select": {
+      "today_mode": {
+        "default": "mdi:calendar-today",
+        "state": {
+          "homeoffice": "mdi:home-account",
+          "office": "mdi:office-building",
+          "business_trip": "mdi:train-car",
+          "off": "mdi:briefcase-off-outline",
+          "vacation": "mdi:beach",
+          "sick": "mdi:emoticon-sick-outline",
+          "free": "mdi:calendar-blank"
+        }
+      },
       "work_location": {
         "default": "mdi:map-marker",
         "state": {

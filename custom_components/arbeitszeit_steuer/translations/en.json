@@ -385,6 +385,18 @@
       }
     },
     "select": {
+      "today_mode": {
+        "name": "Today",
+        "state": {
+          "homeoffice": "Home office",
+          "office": "Office",
+          "business_trip": "Business trip",
+          "off": "Not clocked in",
+          "vacation": "Vacation",
+          "sick": "Sick",
+          "free": "Free"
+        }
+      },
       "work_location": {
         "name": "Work location",
         "state": {

@@ -42,7 +42,7 @@ async def test_devices_and_entities(
     assert domains.count("switch") == 4 + 9
     assert domains.count("number") == 1
     assert domains.count("time") == 2
-    assert domains.count("select") == 2
+    assert domains.count("select") == 3
     assert domains.count("binary_sensor") == 2
 
 
@@ -162,6 +162,7 @@ GERMAN_ENTITY_IDS = {
     "binary_sensor.arbeitszeit_ausstempeln_vergessen",
     "binary_sensor.arbeitszeit_heute_arbeitstag",
     "select.arbeitszeit_arbeitsort",
+    "select.arbeitszeit_heute",
     "select.arbeitszeit_tagestyp_heute",
     "sensor.arbeitszeit_aktuelle_sitzung",
     "sensor.arbeitszeit_heute",
