@@ -34,6 +34,8 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - [Tagestyp, Feiertage und Abwesenheit](#tagestyp-feiertage-und-abwesenheit)
 - [Beispiel-Automationen](docs/automationen.md)
 - [Steuer](#steuer)
+- [Dienstreisen und Verpflegung](#dienstreisen-und-verpflegung)
+- [Reparaturen „Tag prüfen“](#reparaturen-tag-prüfen)
 - [Services](#services)
 - [Export und Import](#export-und-import)
 - [Datenhaltung](#datenhaltung)
@@ -63,6 +65,12 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - **Dienstwagen**: Ankunft und Abfahrt am Büro (Tracker des Fahrzeugs),
   Kilometerstand, Rad-Tage per Klick ausnehmen.
 - **Steuer** für das laufende Jahr und das Vorjahr als feste Sensoren.
+- **Dienstreisen** ein- und mehrtägig mit **Verpflegungspauschalen**
+  (14 €/28 €), Kürzung für gestellte Mahlzeiten und Erstattung durch den
+  Arbeitgeber. Abfahrt und Rückkehr werden über die Home-Zone erfasst.
+- **Reparaturen „Tag prüfen“**: Tage mit unbeantworteten Vorschlägen oder
+  mehr als 10 Stunden erscheinen unter Einstellungen → System → Reparaturen, mit
+  „Stimmt so“ oder „Zeiten korrigieren“.
 - **Tagesabschluss** um 23:55 Uhr mit Protokolleintrag. Spätere Korrekturen
   schließen den Tag neu ab (Revisionen).
 - **Dashboard mit eigenen Karten**, beim Einrichten automatisch angelegt:
@@ -146,7 +154,7 @@ Abschnitte geteilt:
 | Allgemein | **Person & Arbeitsweg** (Person, Entfernung) · **Benachrichtigungen** (Dienst der Companion-App, „Vergessen?“, Erinnerung, Abendfrage) · **Dashboard** (Ziel der Links) |
 | Arbeitszeit & Arbeitstage | **Tagessoll & Pausen** (zeigt die Anwesenheit inkl. Pause) · **Arbeitstage** (Wochentage, Workday-Sensor) · **Feiertage & Abwesenheit** (Kalender, Stichworte) |
 | Erkennung | **Homeoffice – Laptop** (mit Live-Prüfung) · **Büro – Zone** · **Dienstreise** (Kalender, Stichwort, Entfernungsregel) |
-| Dienstwagen & Steuer | **Dienstwagen** (Position, Kilometerstand, Listenpreis, E-Auto-Faktor) · **Steuerparameter anpassen**: Jahr wählen, danach folgt die Seite mit den Sätzen |
+| Dienstwagen & Steuer | **Dienstwagen** (Position, Kilometerstand, Listenpreis, E-Auto-Faktor) · **Dienstreisen und Verpflegung** (Erstattung durch den Arbeitgeber, Frühstück bei Übernachtung) · **Steuerparameter anpassen**: Jahr wählen, danach folgt die Seite mit den Sätzen inkl. Verpflegungspauschalen |
 | Aktionen je Ort | je Ort ein Abschnitt: Lichter, Schalter, Szenen, Skripte bei Start und Ende |
 
 Nichts wird anhand von Entity-IDs geraten: Was nicht ausgewählt ist, wird
@@ -189,12 +197,17 @@ speichern in dieselben Optionen wie der Dialog und wirken sofort:
 | `time.arbeitszeit_vergessen_um` | Uhrzeit für „Vergessen?“ |
 | `switch.arbeitszeit_abendfrage` / `time.arbeitszeit_abendfrage_um` | Abendfrage „… stimmt das?“ und ihre Uhrzeit |
 
-**Geräte „Steuer laufendes Jahr“ und „Steuer Vorjahr“** (je 12 Sensoren,
+**Geräte „Steuer laufendes Jahr“ und „Steuer Vorjahr“** (je 14 Sensoren,
 `sensor.steuer_laufendes_jahr_…` bzw. `sensor.steuer_vorjahr_…`):
 Homeoffice-Tage, Bürotage, Bürotage mit Dienstwagen, Dienstreisetage,
-Urlaubstage, Krankheitstage, Homeoffice-Pauschale, Entfernungspauschale,
-geldwerter Vorteil 0,03 % und 0,002 %, Differenz zugunsten Einzelbewertung,
-verbleibende Fahrten bis 180.
+Dienstreisen, Verpflegungspauschalen, Urlaubstage, Krankheitstage,
+Homeoffice-Pauschale, Entfernungspauschale, geldwerter Vorteil 0,03 % und
+0,002 %, Differenz zugunsten Einzelbewertung, verbleibende Fahrten bis 180.
+
+| Sensor | Bedeutung |
+| --- | --- |
+| `…_dienstreisen` | Anzahl der Reisen; Attribute `eintaegig`, `mehrtaegig`, `tage_teilpauschale` (14 €), `tage_vollpauschale` (28 €), `laufende_reise_seit` |
+| `…_verpflegungspauschalen` | Pauschalen nach Kürzung für Mahlzeiten (€); Attribute `pauschalen`, `kuerzungen`, `erstattet`, `absetzbar`, `laufende_reise_seit` |
 
 ## Erkennung und Vorschläge
 
@@ -246,6 +259,9 @@ Wochenende, an Feiertagen, im Urlaub oder bei Krankheit.
   weiter als eingestellt (Standard 30 km) von zu Hause, wird ab dem Verlassen
   der Home-Zone eine Dienstreise gestempelt. Auch hier kommt eine Info. Die
   Position kommt von der Person oder vom Dienstwagen.
+- Die **Reise** für die Verpflegungspauschalen läuft unabhängig von den
+  Sitzungen vom Verlassen der Wohnung bis zur Rückkehr, siehe
+  [Dienstreisen und Verpflegung](#dienstreisen-und-verpflegung).
 
 ### Dienstwagen
 
@@ -381,7 +397,8 @@ aktuellen Werten und **Bearbeiten**:
   erreicht um …“, Arbeitstage, Feiertage & Abwesenheit.
 - **Erkennung**: Laptop, Büro-Zone und Dienstreise, jeweils mit dem aktuellen
   Zustand (z. B. „Jetzt: home seit 08:12“).
-- **Dienstwagen & Steuer**: Dienstwagen und **Steuerjahre**. Jedes Jahr zeigt
+- **Dienstwagen & Steuer**: Dienstwagen, **Dienstreisen und Verpflegung**
+  (Erstattung, Frühstück) und **Steuerjahre**. Jedes Jahr zeigt
   „Standard“ oder „angepasst“; beim Bearbeiten steht der Standardwert unter
   jedem Feld, „Auf Standard zurücksetzen“ verwirft die Änderungen. Weitere
   Jahre lassen sich hinzufügen.
@@ -405,8 +422,8 @@ eintragen. Unter „Karte hinzufügen“ findest du sie als „Arbeitszeit: …�
 | --- | --- | --- |
 | `custom:arbeitszeit-steuer-status-card` | Eingestempelt seit, Netto heute, „Soll erreicht“, Saldo Woche, Sitzungen, Dienstwagen-Ankunft, Tagestyp mit „Ändern“; Buttons Homeoffice, Büro, Dienstreise, Feierabend sowie Urlaub, Krank, Frei | `title`, `show_buttons: false` |
 | `custom:arbeitszeit-steuer-suggestions-card` | Offene Vorschläge mit denselben Antworten wie die Benachrichtigung, inkl. „Andere Zeit …“ und „Zeiten korrigieren …“; ohne Vorschlag unsichtbar | `title`, `show_empty: true` |
-| `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen) und **Export** | `title`, `tab: day_type` |
-| `custom:arbeitszeit-steuer-tax-card` | 180-Fahrten-Anzeige (grün unter 150, gelb ab 150, rot ab 180), Tage und Beträge, Hinweis „keine Steuerberatung“ | `year: current` oder `previous`, `warning: 150` |
+| `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen; an Reisetagen die **Dienstreise** mit Pauschale des Tages, bearbeiten (Mahlzeiten je Tag, Erstattung) oder nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen) und **Export** | `title`, `tab: day_type` |
+| `custom:arbeitszeit-steuer-tax-card` | 180-Fahrten-Anzeige (grün unter 150, gelb ab 150, rot ab 180), Tage und Beträge, Dienstreisen mit Verpflegungspauschalen, Kürzung, Erstattung und absetzbarem Betrag, Hinweis „keine Steuerberatung“ | `year: current` oder `previous`, `warning: 150` |
 | `custom:arbeitszeit-steuer-settings-card` | Alle Einstellungen: häufige oben, darunter Kacheln je Abschnitt mit Bearbeiten (siehe [Einstellungen im Dashboard](#einstellungen-im-dashboard)) | `title` |
 | `custom:arbeitszeit-steuer-entity-card` | Hülle für jede Standardkarte mit `@schlüssel` statt Entity-ID | `card: {…}` |
 
@@ -534,6 +551,85 @@ die letzten Werte). In den Optionen lassen sie sich je Jahr überschreiben.
   beantragt und belegt werden. Ob sie sich lohnt, entscheidet erst das ganze
   Jahr.
 
+## Dienstreisen und Verpflegung
+
+Für die Steuererklärung zählt bei Dienstreisen die **Abwesenheit von der
+Wohnung und der ersten Tätigkeitsstätte**, nicht die Arbeitszeit. Die
+Integration erfasst darum je Dienstreise eine **Reise** mit Abfahrt und
+Rückkehr, getrennt von den Sitzungen.
+
+**Erfassung**
+
+- Startet eine Dienstreise-Sitzung (Kalender, Entfernungsregel, Auswahl
+  „Heute“, Apple Home, Vorschlag oder Service), beginnt die Reise:
+  - Bist du schon unterwegs, gilt das Verlassen der Home-Zone heute als
+    Abfahrt, nach einer Büro-Sitzung deren Ende (Fahrt ab dem Büro), sonst
+    der Start der Sitzung.
+  - Bist du noch zu Hause, beginnt die Reise, sobald du die Home-Zone
+    verlässt.
+- Die Reise endet, wenn du **nach Hause kommst**. Ausstempeln im Hotel
+  beendet sie nicht; so wird eine Reise mit Übernachtungen eine Reise.
+- Danach kommt eine Info, z. B. „Dienstreise 15.–17.12. erfasst: Mehrtägig,
+  07:10 bis 18:40. Pauschalen 14 € + 28 € + 14 €, Frühstück 2× −11,20 € =
+  44,80 € (vom Arbeitgeber erstattet).“ Die Frage „Dienstreise beendet um …?“
+  für die Arbeitszeit bleibt.
+- Verpasst Home Assistant die Rückkehr (z. B. Neustart), schließt die
+  Integration die Reise beim Start oder um Mitternacht zur Zeit, seit der du
+  zu Hause bist.
+
+**Berechnung** (Inland, § 9 Abs. 4a EStG, Werte 2025/2026)
+
+| Fall | Pauschale |
+| --- | --- |
+| Eintägig, mehr als 8 Stunden abwesend | 14 € |
+| Über Nacht ohne Übernachtung, zusammen mehr als 8 Stunden | 14 € am Tag mit der längeren Abwesenheit |
+| Mit Übernachtung: An- und Abreisetag | je 14 €, ohne Mindestdauer |
+| Mit Übernachtung: Tag dazwischen (24 h) | 28 € |
+| Gestelltes Frühstück | −20 % von 28 € = −5,60 € |
+| Gestelltes Mittag- oder Abendessen | je −40 % von 28 € = −11,20 € |
+
+- Je Tag wird höchstens bis 0 € gekürzt.
+- **Übernachtung** erkennt die Integration an der Rückkehr an einem späteren
+  Tag. Für „über Nacht ohne Übernachtung“ stellst du sie auf „Nein“.
+- **Frühstück**: Standard ist „bei Übernachtung meist gestellt“, also am
+  Morgen nach jeder Nacht. Mahlzeiten lassen sich je Tag ändern.
+- **Erstattung**: Standard ist „volle Pauschalen“. Dann ist nichts absetzbar,
+  und die Werte dienen zur Kontrolle der Reisekostenabrechnung. Mit „Keine“
+  ist alles absetzbar; ein abweichender Betrag lässt sich je Reise eintragen.
+- Eine Reise über den Jahreswechsel zählt jeden Tag in seinem Jahr.
+- Die Beträge und Prozentsätze stehen in den Steuerparametern je Jahr und
+  lassen sich dort ändern.
+
+**Ändern**: In der Korrektur-Karte steht an jedem Reisetag die Reise mit der
+Pauschale des Tages. Über den Stift änderst du Abfahrt, Rückkehr,
+Übernachtung, Mahlzeiten je Tag (Frühstück, Mittag, Abend), Erstattung und
+Notiz. „Dienstreise nachtragen“ legt eine Reise an, der Papierkorb entfernt
+sie. Dasselbe geht mit dem Service `correct_trip`. Wie bei Sitzungen bleibt
+das Original im Protokoll.
+
+**Grenzen**
+
+- Die **Dreimonatsfrist** (nach drei Monaten an derselben Tätigkeitsstätte
+  entfallen die Pauschalen) wird nicht geprüft.
+- **Auslandsreisen** mit ihren Ländersätzen werden nicht berücksichtigt.
+- Übernachtungs- und Fahrtkosten erfasst die Integration nicht.
+- Die Auswertung ist eine Hilfe und ersetzt keine Steuerberatung.
+
+## Reparaturen „Tag prüfen“
+
+Unter **Einstellungen → System → Reparaturen** erscheint ein Hinweis für einen Tag der
+letzten 31 Tage (bis gestern), wenn
+
+- ein Vorschlag (Start, Ende oder „Vergessen?“) unbeantwortet abgelaufen ist.
+  Hast du die Abendfrage des Tages mit „Stimmt“ beantwortet oder den Tag
+  danach korrigiert, gilt er als geprüft;
+- mehr als 10 Stunden netto erfasst sind.
+
+Der Hinweis zeigt die erfassten Sitzungen. **„Stimmt so“** merkt sich den Tag
+als geprüft. **„Zeiten korrigieren“** ersetzt alle Sitzungen des Tages durch
+die eingegebenen Zeiten, z. B. `8:00-12:00, 12:30-16:45`; das Original bleibt
+im Protokoll. Ältere Tage verschwinden von selbst.
+
 ## Services
 
 Alle Services stehen unter **Entwicklerwerkzeuge → Aktionen** und haben
@@ -546,6 +642,7 @@ Benachrichtigungen.
 | `arbeitszeit_steuer.stop` | Ausstempeln; mit `rueckmeldung: true` Bestätigung und ohne laufende Sitzung „Nicht eingestempelt“ statt Fehler | `zeitpunkt: "16:30"` |
 | `arbeitszeit_steuer.set_tagestyp` | Tagestyp, auch rückwirkend; Rad statt Dienstwagen | `datum: 2026-03-02`, `typ: vacation` / `dienstwagen_genutzt: nein` |
 | `arbeitszeit_steuer.correct_session` | Sitzung nachtragen, ändern (`sitzung_id`) oder löschen (`loeschen: true`); die laufende Sitzung wird dabei verworfen | `datum`, `start`, `ende`, `ort`, `begruendung` |
+| `arbeitszeit_steuer.correct_trip` | Dienstreise nachtragen, ändern (`reise_id`), löschen (`loeschen: true`) oder die laufende mit `rueckkehr` beenden | `abfahrt: "2026-12-15 07:10"`, `rueckkehr: "2026-12-17 18:40"`, `mahlzeiten: "2026-12-16=f, 2026-12-17=fm"`, `erstattet: 44.8` |
 | `arbeitszeit_steuer.add_pause` | Pause als Zeitraum oder Dauer nachtragen oder löschen (`pause_id`, `loeschen: true`) | `start: "12:00"`, `ende: "12:40"` oder `dauer: 30` |
 | `arbeitszeit_steuer.respond_suggestion` | Vorschlag beantworten (ohne ID: neuester) | `antwort: confirm` |
 | `arbeitszeit_steuer.export` | CSV-Export | `von: 2026-01-01`, `bis: 2026-12-31` |
@@ -590,7 +687,11 @@ automation:
   Die ersten fünf Spalten entsprechen dem alten YAML-Paket.
 - `tage_<von>_<bis>.csv`: Tagestyp, Brutto, Pausen, Netto, Soll, Saldo,
   Dienstwagen, Kilometer, Feiertag, unbestätigte Vorschläge, Revision.
-- `steuer_<jahr>.csv`: Steuerübersicht mit Hinweis.
+- `reisen_<von>_<bis>.csv`: Dienstreisen je Kalendertag mit Abfahrt,
+  Rückkehr, Art, Abwesenheit, Pauschale, Mahlzeiten, Kürzung, Erstattung,
+  absetzbarem Betrag und Notiz.
+- `steuer_<jahr>.csv`: Steuerübersicht mit Hinweis, inklusive Dienstreisen
+  und Verpflegungspauschalen.
 
 Format: Semikolon, Dezimalkomma, UTF-8 mit BOM. Numbers und Excel öffnen die
 Dateien direkt.
