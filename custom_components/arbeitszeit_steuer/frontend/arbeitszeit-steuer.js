@@ -602,6 +602,7 @@ const BASE_STYLE = `
     gap: 8px; margin: 8px 0; padding: 8px; border-radius: 8px;
     background: var(--secondary-background-color); }
   .form .wide { grid-column: 1 / -1; }
+  .form .datetime { grid-column: span 2; }
   .form .buttons { grid-column: 1 / -1; margin-top: 0; }
 `;
 
@@ -1380,9 +1381,9 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       trip.reimbursed === null || trip.reimbursed === undefined ? "" : String(trip.reimbursed);
     return `<div class="form" data-form>
       <div class="wide muted">${esc(this.t("trip_hint"))}</div>
-      <label>${esc(this.t("trip_departure"))}<input type="datetime-local" name="abfahrt"
+      <label class="datetime">${esc(this.t("trip_departure"))}<input type="datetime-local" name="abfahrt"
         value="${esc(localInput(trip.start))}"></label>
-      <label>${esc(open ? this.t("trip_return_open") : this.t("trip_return"))}<input
+      <label class="datetime">${esc(open ? this.t("trip_return_open") : this.t("trip_return"))}<input
         type="datetime-local" name="rueckkehr" value="${esc(localInput(trip.end))}"></label>
       ${
         open
