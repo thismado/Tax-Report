@@ -967,6 +967,108 @@
         }
       }
     },
+    "check_day_unconfirmed": {
+      "title": "Tag prüfen: {day} (unbeantwortete Vorschläge)",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Tag prüfen: {day} (unbeantwortete Vorschläge)",
+            "description": "Am {day} blieben Vorschläge unbeantwortet: {suggestions}.\n\nErfasst: {sessions} ({hours} netto).\n\nStimmt der Tag so?",
+            "menu_options": {
+              "confirm": "Stimmt so",
+              "correct": "Zeiten korrigieren"
+            }
+          },
+          "correct": {
+            "title": "Zeiten am {day} korrigieren",
+            "description": "Erfasst: {sessions} ({hours} netto). Die neuen Zeiten ersetzen alle Sitzungen des Tages; das Original bleibt im Protokoll.",
+            "data": {
+              "ranges": "Zeiten",
+              "location": "Ort",
+              "reason": "Begründung (optional)"
+            },
+            "data_description": {
+              "ranges": "Zum Beispiel 8:00-12:00, 12:30-16:45."
+            }
+          }
+        },
+        "error": {
+          "invalid_ranges": "Bitte Zeiten wie 8:00-12:00, 12:30-16:45 eingeben (ohne Überschneidung).",
+          "correction_failed": "Speichern nicht möglich: {error}"
+        },
+        "abort": {
+          "not_loaded": "Arbeitszeit & Steuer ist nicht geladen."
+        }
+      }
+    },
+    "check_day_long": {
+      "title": "Tag prüfen: {day} (mehr als 10 Stunden)",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Tag prüfen: {day} (mehr als 10 Stunden)",
+            "description": "Am {day} sind {hours} netto erfasst, mehr als 10 Stunden: {sessions}.\n\nStimmt der Tag so?",
+            "menu_options": {
+              "confirm": "Stimmt so",
+              "correct": "Zeiten korrigieren"
+            }
+          },
+          "correct": {
+            "title": "Zeiten am {day} korrigieren",
+            "description": "Erfasst: {sessions} ({hours} netto). Die neuen Zeiten ersetzen alle Sitzungen des Tages; das Original bleibt im Protokoll.",
+            "data": {
+              "ranges": "Zeiten",
+              "location": "Ort",
+              "reason": "Begründung (optional)"
+            },
+            "data_description": {
+              "ranges": "Zum Beispiel 8:00-12:00, 12:30-16:45."
+            }
+          }
+        },
+        "error": {
+          "invalid_ranges": "Bitte Zeiten wie 8:00-12:00, 12:30-16:45 eingeben (ohne Überschneidung).",
+          "correction_failed": "Speichern nicht möglich: {error}"
+        },
+        "abort": {
+          "not_loaded": "Arbeitszeit & Steuer ist nicht geladen."
+        }
+      }
+    },
+    "check_day_both": {
+      "title": "Tag prüfen: {day} (unbeantwortete Vorschläge, mehr als 10 Stunden)",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Tag prüfen: {day} (unbeantwortete Vorschläge, mehr als 10 Stunden)",
+            "description": "Am {day} blieben Vorschläge unbeantwortet ({suggestions}), und es sind {hours} netto erfasst, mehr als 10 Stunden: {sessions}.\n\nStimmt der Tag so?",
+            "menu_options": {
+              "confirm": "Stimmt so",
+              "correct": "Zeiten korrigieren"
+            }
+          },
+          "correct": {
+            "title": "Zeiten am {day} korrigieren",
+            "description": "Erfasst: {sessions} ({hours} netto). Die neuen Zeiten ersetzen alle Sitzungen des Tages; das Original bleibt im Protokoll.",
+            "data": {
+              "ranges": "Zeiten",
+              "location": "Ort",
+              "reason": "Begründung (optional)"
+            },
+            "data_description": {
+              "ranges": "Zum Beispiel 8:00-12:00, 12:30-16:45."
+            }
+          }
+        },
+        "error": {
+          "invalid_ranges": "Bitte Zeiten wie 8:00-12:00, 12:30-16:45 eingeben (ohne Überschneidung).",
+          "correction_failed": "Speichern nicht möglich: {error}"
+        },
+        "abort": {
+          "not_loaded": "Arbeitszeit & Steuer ist nicht geladen."
+        }
+      }
+    },
     "dashboard_not_created": {
       "title": "Dashboard wurde nicht angelegt",
       "description": "Arbeitszeit & Steuer konnte sein Dashboard nicht anlegen ({error}). Die Karten funktionieren trotzdem.\n\nSo geht es von Hand: Einstellungen → Dashboards → Dashboard hinzufügen → „Neues Dashboard von Grund auf“, Adresse `arbeitszeit-steuer`. Dann unter Entwicklerwerkzeuge → Aktionen `arbeitszeit_steuer.create_dashboard` mit `nur_konfiguration: true` ausführen und die Antwort im Raw-Konfigurationseditor des Dashboards einfügen."

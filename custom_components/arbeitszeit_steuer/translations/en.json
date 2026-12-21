@@ -967,6 +967,108 @@
         }
       }
     },
+    "check_day_unconfirmed": {
+      "title": "Check day: {day} (unanswered suggestions)",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Check day: {day} (unanswered suggestions)",
+            "description": "On {day} suggestions were not answered: {suggestions}.\n\nRecorded: {sessions} ({hours} net).\n\nIs the day right?",
+            "menu_options": {
+              "confirm": "That's right",
+              "correct": "Correct times"
+            }
+          },
+          "correct": {
+            "title": "Correct the times on {day}",
+            "description": "Recorded: {sessions} ({hours} net). The new times replace all sessions of the day; the original stays in the journal.",
+            "data": {
+              "ranges": "Times",
+              "location": "Location",
+              "reason": "Reason (optional)"
+            },
+            "data_description": {
+              "ranges": "For example 8:00-12:00, 12:30-16:45."
+            }
+          }
+        },
+        "error": {
+          "invalid_ranges": "Please enter times like 8:00-12:00, 12:30-16:45 (without overlap).",
+          "correction_failed": "Could not save: {error}"
+        },
+        "abort": {
+          "not_loaded": "Arbeitszeit & Steuer is not loaded."
+        }
+      }
+    },
+    "check_day_long": {
+      "title": "Check day: {day} (more than 10 hours)",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Check day: {day} (more than 10 hours)",
+            "description": "On {day} {hours} net are recorded, more than 10 hours: {sessions}.\n\nIs the day right?",
+            "menu_options": {
+              "confirm": "That's right",
+              "correct": "Correct times"
+            }
+          },
+          "correct": {
+            "title": "Correct the times on {day}",
+            "description": "Recorded: {sessions} ({hours} net). The new times replace all sessions of the day; the original stays in the journal.",
+            "data": {
+              "ranges": "Times",
+              "location": "Location",
+              "reason": "Reason (optional)"
+            },
+            "data_description": {
+              "ranges": "For example 8:00-12:00, 12:30-16:45."
+            }
+          }
+        },
+        "error": {
+          "invalid_ranges": "Please enter times like 8:00-12:00, 12:30-16:45 (without overlap).",
+          "correction_failed": "Could not save: {error}"
+        },
+        "abort": {
+          "not_loaded": "Arbeitszeit & Steuer is not loaded."
+        }
+      }
+    },
+    "check_day_both": {
+      "title": "Check day: {day} (unanswered suggestions, more than 10 hours)",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Check day: {day} (unanswered suggestions, more than 10 hours)",
+            "description": "On {day} suggestions were not answered ({suggestions}) and {hours} net are recorded, more than 10 hours: {sessions}.\n\nIs the day right?",
+            "menu_options": {
+              "confirm": "That's right",
+              "correct": "Correct times"
+            }
+          },
+          "correct": {
+            "title": "Correct the times on {day}",
+            "description": "Recorded: {sessions} ({hours} net). The new times replace all sessions of the day; the original stays in the journal.",
+            "data": {
+              "ranges": "Times",
+              "location": "Location",
+              "reason": "Reason (optional)"
+            },
+            "data_description": {
+              "ranges": "For example 8:00-12:00, 12:30-16:45."
+            }
+          }
+        },
+        "error": {
+          "invalid_ranges": "Please enter times like 8:00-12:00, 12:30-16:45 (without overlap).",
+          "correction_failed": "Could not save: {error}"
+        },
+        "abort": {
+          "not_loaded": "Arbeitszeit & Steuer is not loaded."
+        }
+      }
+    },
     "dashboard_not_created": {
       "title": "Dashboard was not created",
       "description": "Arbeitszeit & Steuer could not create its dashboard ({error}). The cards work anyway.\n\nTo do it by hand: Settings → Dashboards → Add dashboard → \"New dashboard from scratch\", address `arbeitszeit-steuer`. Then run `arbeitszeit_steuer.create_dashboard` with `nur_konfiguration: true` in Developer tools → Actions and paste the response into the raw configuration editor of the dashboard."

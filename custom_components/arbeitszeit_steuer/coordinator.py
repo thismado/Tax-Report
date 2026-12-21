@@ -153,6 +153,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self.assistant: Any = None
         # Business trip capture (set up after the assistant)
         self.trips: Any = None
+        # Repairs "Tag prüfen" (set up last)
+        self.day_checks: Any = None
 
     # ------------------------------------------------------------------
     # Setup
