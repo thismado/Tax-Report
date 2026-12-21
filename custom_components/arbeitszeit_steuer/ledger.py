@@ -12,6 +12,7 @@ from .const import DayType, Location, Source
 from .logic.breaks import BreakRule, WorkTime, compute_work_time
 from .logic.day_type import resolve_day_type
 from .logic.split import local_midnight
+from .logic.travel import local_dates
 from .models import (
     BreakEntry,
     CarEvent,
@@ -23,6 +24,7 @@ from .models import (
     OdometerEntry,
     OpenSession,
     SessionEntry,
+    TripEntry,
     VoidEntry,
 )
 
@@ -70,6 +72,7 @@ class DaySummary:
     car_departure: datetime | None
     odometer_start: float | None
     odometer_end: float | None
+    trip_id: str | None = None  # business trip touching the day (open trip: its id)
 
     @property
     def net_minutes(self) -> int:
@@ -123,6 +126,8 @@ class Ledger:
         self._superseded: set[str] = set()
         self._voided: set[str] = set()
         self._cache: dict[date, tuple[DaySettings, DaySummary]] = {}
+        self._trip_days: dict[date, str] | None = None  # index, rebuilt on demand
+        self._open_trip: tuple[str, date] | None = None  # (id, first day)
         self.extend(entries)
 
     # ------------------------------------------------------------------
@@ -132,25 +137,35 @@ class Ledger:
         """Change the time zone (clears cached summaries)."""
         self._tz = tz
         self._cache.clear()
+        self._trip_days = None
 
     def invalidate(self) -> None:
         """Drop cached summaries (e.g. after a settings change)."""
         self._cache.clear()
 
+    def _days_of(self, entry: JournalEntry) -> set[date]:
+        """Days whose evaluation depends on ``entry`` (a trip: all its days)."""
+        if isinstance(entry, TripEntry):
+            return set(local_dates(entry.start, entry.end, self._tz))
+        return {entry.day}
+
     def add(self, entry: JournalEntry) -> set[date]:
         """Add an entry; returns the days whose evaluation changed."""
         self._entries[entry.id] = entry
         self._by_day[entry.day].append(entry)
-        changed = {entry.day}
+        changed = self._days_of(entry)
         target_id: str | None = None
         if isinstance(entry, VoidEntry):
             self._voided.add(entry.target)
             target_id = entry.target
-        elif isinstance(entry, (SessionEntry, BreakEntry)) and entry.supersedes:
+        elif isinstance(entry, (SessionEntry, BreakEntry, TripEntry)) and entry.supersedes:
             self._superseded.add(entry.supersedes)
             target_id = entry.supersedes
-        if target_id and (target := self._entries.get(target_id)) is not None:
-            changed.add(target.day)
+        target = self._entries.get(target_id) if target_id else None
+        if target is not None:
+            changed |= self._days_of(target)
+        if isinstance(entry, TripEntry) or isinstance(target, TripEntry):
+            self._trip_days = None
         for day in changed:
             self._cache.pop(day, None)
         return changed
@@ -189,6 +204,48 @@ class Ledger:
             if isinstance(e, SessionEntry) and self.is_effective(e.id)
         ]
         return sorted(items, key=lambda e: e.start)
+
+    def trips(self) -> list[TripEntry]:
+        """Effective business trips, sorted by departure."""
+        items = [
+            e
+            for e in self._entries.values()
+            if isinstance(e, TripEntry) and self.is_effective(e.id)
+        ]
+        return sorted(items, key=lambda e: e.start)
+
+    def trip_for_day(self, day: date) -> TripEntry | None:
+        """The effective business trip touching ``day`` (the open trip is not included)."""
+        if self._trip_days is None:
+            index: dict[date, str] = {}
+            for trip in self.trips():
+                for trip_day in local_dates(trip.start, trip.end, self._tz):
+                    index.setdefault(trip_day, trip.id)
+            self._trip_days = index
+        trip_id = self._trip_days.get(day)
+        entry = self._entries.get(trip_id) if trip_id else None
+        return entry if isinstance(entry, TripEntry) else None
+
+    def set_open_trip(self, trip_id: str | None, start: datetime | None) -> set[date]:
+        """Register the trip in progress (``None``: none); returns the affected days."""
+        old = self._open_trip
+        self._open_trip = (
+            (trip_id, start.astimezone(self._tz).date()) if trip_id and start else None
+        )
+        if old == self._open_trip:
+            return set()
+        first = min(x[1] for x in (old, self._open_trip) if x is not None)
+        changed = {day for day in self._cache if day >= first}
+        for day in changed:
+            self._cache.pop(day, None)
+        return changed
+
+    def _trip_id(self, day: date) -> str | None:
+        if (trip := self.trip_for_day(day)) is not None:
+            return trip.id
+        if self._open_trip is not None and day >= self._open_trip[1]:
+            return self._open_trip[0]
+        return None
 
     def breaks(self, day: date) -> list[BreakEntry]:
         """Effective manual breaks of a day."""
@@ -322,7 +379,8 @@ class Ledger:
         )
 
         manual = self.manual_day_type(day)
-        resolved = resolve_day_type((s.location for s in spans), manual)
+        trip_id = self._trip_id(day)
+        resolved = resolve_day_type((s.location for s in spans), manual, trip_id is not None)
         car_used, car_reason = self._company_car(day, resolved.day_type, settings.distance_km)
         readings = self.odometer_readings(day)
 
@@ -341,6 +399,7 @@ class Ledger:
             car_departure=self.car_departure(day),
             odometer_start=readings[0].value_km if readings else None,
             odometer_end=readings[-1].value_km if readings else None,
+            trip_id=trip_id,
         )
         if open_part is None:
             self._cache[day] = (settings, summary)

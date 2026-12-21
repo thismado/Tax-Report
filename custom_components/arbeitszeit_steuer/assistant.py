@@ -39,7 +39,8 @@ from .const import (
 )
 from .logic.split import floor_minute
 from .logic.time_input import format_hours_de, parse_time_input, parse_time_ranges
-from .models import OpenSession, Suggestion, SuggestionKind, SuggestionStatus
+from .logic.travel import TripResult
+from .models import OpenSession, Suggestion, SuggestionKind, SuggestionStatus, TripEntry
 from .settings import parse_clock
 
 if TYPE_CHECKING:
@@ -993,6 +994,10 @@ class SuggestionAssistant:
             tag="arbz_stamp",
         )
 
+    async def async_trip_feedback(self, entry: TripEntry, result: TripResult) -> None:
+        """Info after a business trip was recorded (return home)."""
+        await self.async_info(*trip_texts(result), tag="arbz_trip_done")
+
     async def async_status_notification(self, info: dict[str, Any]) -> bool:
         """Send today's status (``companion.status_info``); False without a notify service."""
         if self._notify_target() is None:
@@ -1001,6 +1006,55 @@ class SuggestionAssistant:
             info["zeile_1"], f"{info['zeile_2']}\n{info['zeile_3']}", "arbz_status"
         )
         return True
+
+
+def euro(value: Any) -> str:
+    """German money format: 1234.5 → "1.234,50 €"."""
+    text = f"{float(value):,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return f"{text} €"
+
+
+def _date_range(result: TripResult) -> str:
+    first = dt_util.as_local(result.start).date()
+    last = dt_util.as_local(result.end).date()
+    if first == last:
+        return first.strftime("%d.%m.")
+    if first.month == last.month and first.year == last.year:
+        return f"{first.strftime('%d.')}–{last.strftime('%d.%m.')}"
+    return f"{first.strftime('%d.%m.')}–{last.strftime('%d.%m.')}"
+
+
+def trip_texts(result: TripResult) -> tuple[str, str]:
+    """Title and message about a recorded business trip."""
+    title = f"Dienstreise {_date_range(result)} erfasst"
+    times = f"{clock(result.start)} bis {clock(result.end)}"
+    counted = [d for d in result.days if d.allowance > 0]
+    if result.overnight:
+        kind = f"Mehrtägig, {times}"
+        amounts = " + ".join(euro(d.allowance).replace(",00", "") for d in counted)
+    else:
+        minutes = int((result.end - result.start).total_seconds() // 60)
+        kind = f"Eintägig, {times} ({format_hours_de(minutes)})"
+        amounts = euro(result.allowance) if counted else ""
+    if not counted:
+        return title, f"{kind}: unter 8 h, keine Verpflegungspauschale. Anpassen im Dashboard."
+    parts = [f"{kind}. Pauschalen {amounts}"]
+    breakfasts = sum(1 for d in counted if "f" in d.meals)
+    if result.cut > 0:
+        meals = (
+            f"Frühstück {breakfasts}×"
+            if breakfasts and all(d.meals in ("", "f") for d in counted)
+            else "Mahlzeiten"
+        )
+        parts.append(f"{meals} −{euro(result.cut)}")
+    text = ", ".join(parts) + f" = {euro(result.net)}"
+    if result.net > 0 and result.reimbursed >= result.net:
+        text += " (vom Arbeitgeber erstattet)"
+    elif result.reimbursed > 0:
+        text += f", erstattet {euro(result.reimbursed)}, absetzbar {euro(result.deductible)}"
+    else:
+        text += " (absetzbar)"
+    return title, f"{text}. Anpassen im Dashboard."
 
 
 def _error(key: str, **placeholders: str) -> ServiceValidationError:

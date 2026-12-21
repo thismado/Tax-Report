@@ -20,6 +20,7 @@ from .dashboard import async_check_settings_view, async_ensure_dashboard
 from .detectors import Detectors
 from .services import async_setup_services
 from .settings_page import async_setup_settings_websocket
+from .trips import TripTracker
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -53,7 +54,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     assistant = SuggestionAssistant(hass, coordinator)
     coordinator.assistant = assistant
     await assistant.async_setup()
-    await Detectors(hass, coordinator, assistant).async_setup()
+    trips = TripTracker(hass, coordinator, assistant)
+    coordinator.trips = trips
+    await trips.async_setup()
+    await Detectors(hass, coordinator, assistant, trips).async_setup()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

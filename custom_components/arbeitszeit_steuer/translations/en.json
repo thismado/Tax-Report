@@ -223,6 +223,18 @@
               "ev_factor": "1 = combustion, 0.5 = hybrid/expensive EV, 0.25 = EV below the price limit."
             }
           },
+          "travel": {
+            "name": "Business trips and meals",
+            "description": "One-day trips over 8 h: 14 €. With overnight stay: day of departure and return 14 € each, full days 28 €. Provided meals cut the allowance. The three-month limit and trips abroad are not handled.",
+            "data": {
+              "trip_reimbursement": "Reimbursement by the employer",
+              "trip_breakfast_default": "Breakfast usually provided after a night"
+            },
+            "data_description": {
+              "trip_reimbursement": "What the employer reimburses tax-free is not deductible. The amount can be changed per trip in the correction card.",
+              "trip_breakfast_default": "Cuts the allowance for breakfast on the morning after each night. Meals per day can be changed in the correction card."
+            }
+          },
           "tax": {
             "name": "Adjust tax parameters",
             "description": "Allowances and rates come from the central parameter file. To adjust them choose a year; the page with the values follows after submitting.",
@@ -270,7 +282,16 @@
           "flat_rate_percent": "Company car flat rate (% per km and month)",
           "single_trip_percent": "Company car single valuation (% per km and trip)",
           "single_trip_max_trips": "Maximum trips",
-          "car_months": "Months with company car"
+          "car_months": "Months with company car",
+          "meal_allowance_partial": "Meal allowance day of arrival/departure and one-day trips",
+          "meal_allowance_full": "Meal allowance full day (24 h)",
+          "meal_min_hours": "One-day trip: more than",
+          "meal_cut_breakfast_percent": "Cut for breakfast (% of the daily allowance)",
+          "meal_cut_main_percent": "Cut for lunch/dinner (% of the daily allowance)"
+        },
+        "data_description": {
+          "meal_cut_breakfast_percent": "Based on the allowance for a full day (24 h).",
+          "meal_cut_main_percent": "Based on the allowance for a full day (24 h)."
         }
       }
     },
@@ -296,6 +317,19 @@
       "options": {
         "person": "Person",
         "car": "Company car"
+      }
+    },
+    "trip_reimbursement": {
+      "options": {
+        "full": "Full allowances",
+        "none": "None"
+      }
+    },
+    "overnight": {
+      "options": {
+        "automatisch": "Automatic (return on a later day)",
+        "ja": "Yes",
+        "nein": "No (overnight without a stay)"
       }
     },
     "ev_factor": {
@@ -523,6 +557,13 @@
         "name": "Business trip days",
         "unit_of_measurement": "days"
       },
+      "business_trips": {
+        "name": "Business trips",
+        "unit_of_measurement": "trips"
+      },
+      "meal_allowance": {
+        "name": "Meal allowances"
+      },
       "vacation_days": {
         "name": "Vacation days",
         "unit_of_measurement": "days"
@@ -641,6 +682,44 @@
         }
       }
     },
+    "correct_trip": {
+      "name": "Correct business trip",
+      "description": "Add, correct or delete a business trip for the meal allowances, or end the running one. The original is kept.",
+      "fields": {
+        "reise_id": {
+          "name": "Trip ID",
+          "description": "ID from the correction card. Empty = add a new trip."
+        },
+        "abfahrt": {
+          "name": "Departure",
+          "description": "Leaving home (or the first place of work)."
+        },
+        "rueckkehr": {
+          "name": "Return",
+          "description": "Arrival home. For the running trip it ends the trip."
+        },
+        "uebernachtung": {
+          "name": "Overnight stay",
+          "description": "\"No\" for a trip over night without a stay (counts as one-day)."
+        },
+        "mahlzeiten": {
+          "name": "Provided meals",
+          "description": "Per day f = breakfast, m = lunch, a = dinner, e.g. 2026-12-16=f, 2026-12-17=fm. \"automatic\" = breakfast after every night as set, empty = none."
+        },
+        "erstattet": {
+          "name": "Reimbursed",
+          "description": "Tax-free reimbursed amount of this trip. Empty = as set."
+        },
+        "notiz": {
+          "name": "Note",
+          "description": "E.g. destination or occasion."
+        },
+        "loeschen": {
+          "name": "Delete",
+          "description": "Mark the trip as deleted; the running trip is discarded."
+        }
+      }
+    },
     "add_pause": {
       "name": "Add break",
       "description": "Add a break as a time range or duration (topped up to the full break) or delete one by its ID.",
@@ -699,7 +778,7 @@
     },
     "export": {
       "name": "Export",
-      "description": "CSV to /config/arbeitszeit_steuer/export/: sessions, days, tax overview.",
+      "description": "CSV to /config/arbeitszeit_steuer/export/: sessions, days, business trips, tax overview.",
       "fields": {
         "von": {
           "name": "From",
@@ -838,6 +917,30 @@
     },
     "dashboard_failed": {
       "message": "The dashboard could not be created: {error}"
+    },
+    "no_open_trip": {
+      "message": "No business trip is running."
+    },
+    "unknown_trip": {
+      "message": "Business trip {trip_id} was not found."
+    },
+    "trip_id_required": {
+      "message": "Deleting needs the trip ID."
+    },
+    "trip_start_end_required": {
+      "message": "Please give departure and return."
+    },
+    "trip_end_required": {
+      "message": "Please give the return to change the running trip."
+    },
+    "trip_end_before_start": {
+      "message": "The return is before the departure."
+    },
+    "trip_overlap": {
+      "message": "Overlaps the business trip {start} to {end}."
+    },
+    "trip_meals_invalid": {
+      "message": "Meals for {day} do not match the trip."
     },
     "scripts_not_loaded": {
       "message": "Home Assistant's script integration is not loaded (for example in recovery mode). With \"Configuration only\" you get the scripts to copy."

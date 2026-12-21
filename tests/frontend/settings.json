@@ -717,6 +717,57 @@
     "description": "Die Integration ist kein Fahrtenbuch. Sie zählt nur Bürotage mit Dienstwagen für die 0,002-%-Regel."
    },
    {
+    "id": "car_tax.travel",
+    "page": "car_tax",
+    "page_title": "Dienstwagen & Steuer",
+    "title": "Dienstreisen und Verpflegung",
+    "fields": [
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "full",
+         "none"
+        ],
+        "translation_key": "trip_reimbursement",
+        "multiple": false,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "trip_reimbursement",
+      "required": true,
+      "label": "Erstattung durch den Arbeitgeber",
+      "description": "Was der Arbeitgeber steuerfrei erstattet, ist nicht absetzbar. Der Betrag lässt sich je Reise in der Korrektur-Karte ändern.",
+      "options": [
+       {
+        "value": "full",
+        "label": "Volle Pauschalen"
+       },
+       {
+        "value": "none",
+        "label": "Keine"
+       }
+      ]
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "trip_breakfast_default",
+      "required": true,
+      "label": "Frühstück bei Übernachtung meist gestellt",
+      "description": "Kürzt die Pauschale am Morgen nach jeder Übernachtung um das Frühstück. Mahlzeiten je Tag lassen sich in der Korrektur-Karte ändern."
+     }
+    ],
+    "values": {
+     "trip_reimbursement": "full",
+     "trip_breakfast_default": true
+    },
+    "description": "Eintägig über 8 h: 14 €. Mit Übernachtung: An- und Abreisetag je 14 €, Zwischentage 28 €. Gestellte Mahlzeiten kürzen die Pauschale. Dreimonatsfrist und Ausland werden nicht berücksichtigt."
+   },
+   {
     "id": "actions.homeoffice",
     "page": "actions",
     "page_title": "Aktionen je Ort",
@@ -1009,6 +1060,78 @@
       "name": "car_months",
       "required": true,
       "label": "Monate mit Dienstwagen"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_partial",
+      "required": true,
+      "label": "Verpflegungspauschale An-/Abreisetag und eintägig"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_full",
+      "required": true,
+      "label": "Verpflegungspauschale Zwischentag (24 h)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "meal_min_hours",
+      "required": true,
+      "label": "Eintägige Reise: mehr als"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_breakfast_percent",
+      "required": true,
+      "label": "Kürzung Frühstück (% der Tagespauschale)",
+      "description": "Gerechnet von der Pauschale für den Zwischentag (24 h)."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_main_percent",
+      "required": true,
+      "label": "Kürzung Mittag-/Abendessen (% der Tagespauschale)",
+      "description": "Gerechnet von der Pauschale für den Zwischentag (24 h)."
      }
     ],
     "values": {
@@ -1019,7 +1142,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "defaults": {
      "home_office_rate": 6.0,
@@ -1029,7 +1157,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "custom": false
    },
@@ -1147,6 +1280,78 @@
       "name": "car_months",
       "required": true,
       "label": "Monate mit Dienstwagen"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_partial",
+      "required": true,
+      "label": "Verpflegungspauschale An-/Abreisetag und eintägig"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_full",
+      "required": true,
+      "label": "Verpflegungspauschale Zwischentag (24 h)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "meal_min_hours",
+      "required": true,
+      "label": "Eintägige Reise: mehr als"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_breakfast_percent",
+      "required": true,
+      "label": "Kürzung Frühstück (% der Tagespauschale)",
+      "description": "Gerechnet von der Pauschale für den Zwischentag (24 h)."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_main_percent",
+      "required": true,
+      "label": "Kürzung Mittag-/Abendessen (% der Tagespauschale)",
+      "description": "Gerechnet von der Pauschale für den Zwischentag (24 h)."
      }
     ],
     "values": {
@@ -1157,7 +1362,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "defaults": {
      "home_office_rate": 6.0,
@@ -1167,7 +1377,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "custom": true
    }
@@ -1909,6 +2124,57 @@
     "description": "This integration is not a logbook. It only counts office days with the company car for the 0.002 % rule."
    },
    {
+    "id": "car_tax.travel",
+    "page": "car_tax",
+    "page_title": "Company car & tax",
+    "title": "Business trips and meals",
+    "fields": [
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "full",
+         "none"
+        ],
+        "translation_key": "trip_reimbursement",
+        "multiple": false,
+        "custom_value": false,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "trip_reimbursement",
+      "required": true,
+      "label": "Reimbursement by the employer",
+      "description": "What the employer reimburses tax-free is not deductible. The amount can be changed per trip in the correction card.",
+      "options": [
+       {
+        "value": "full",
+        "label": "Full allowances"
+       },
+       {
+        "value": "none",
+        "label": "None"
+       }
+      ]
+     },
+     {
+      "selector": {
+       "boolean": {}
+      },
+      "name": "trip_breakfast_default",
+      "required": true,
+      "label": "Breakfast usually provided after a night",
+      "description": "Cuts the allowance for breakfast on the morning after each night. Meals per day can be changed in the correction card."
+     }
+    ],
+    "values": {
+     "trip_reimbursement": "full",
+     "trip_breakfast_default": true
+    },
+    "description": "One-day trips over 8 h: 14 €. With overnight stay: day of departure and return 14 € each, full days 28 €. Provided meals cut the allowance. The three-month limit and trips abroad are not handled."
+   },
+   {
     "id": "actions.homeoffice",
     "page": "actions",
     "page_title": "Actions per location",
@@ -2201,6 +2467,78 @@
       "name": "car_months",
       "required": true,
       "label": "Months with company car"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_partial",
+      "required": true,
+      "label": "Meal allowance day of arrival/departure and one-day trips"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_full",
+      "required": true,
+      "label": "Meal allowance full day (24 h)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "meal_min_hours",
+      "required": true,
+      "label": "One-day trip: more than"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_breakfast_percent",
+      "required": true,
+      "label": "Cut for breakfast (% of the daily allowance)",
+      "description": "Based on the allowance for a full day (24 h)."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_main_percent",
+      "required": true,
+      "label": "Cut for lunch/dinner (% of the daily allowance)",
+      "description": "Based on the allowance for a full day (24 h)."
      }
     ],
     "values": {
@@ -2211,7 +2549,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "defaults": {
      "home_office_rate": 6.0,
@@ -2221,7 +2564,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "custom": false
    },
@@ -2339,6 +2687,78 @@
       "name": "car_months",
       "required": true,
       "label": "Months with company car"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_partial",
+      "required": true,
+      "label": "Meal allowance day of arrival/departure and one-day trips"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 200.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit_of_measurement": "€"
+       }
+      },
+      "name": "meal_allowance_full",
+      "required": true,
+      "label": "Meal allowance full day (24 h)"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 24.0,
+        "step": 0.25,
+        "mode": "box",
+        "unit_of_measurement": "h"
+       }
+      },
+      "name": "meal_min_hours",
+      "required": true,
+      "label": "One-day trip: more than"
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_breakfast_percent",
+      "required": true,
+      "label": "Cut for breakfast (% of the daily allowance)",
+      "description": "Based on the allowance for a full day (24 h)."
+     },
+     {
+      "selector": {
+       "number": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit_of_measurement": "%"
+       }
+      },
+      "name": "meal_cut_main_percent",
+      "required": true,
+      "label": "Cut for lunch/dinner (% of the daily allowance)",
+      "description": "Based on the allowance for a full day (24 h)."
      }
     ],
     "values": {
@@ -2349,7 +2769,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "defaults": {
      "home_office_rate": 6.0,
@@ -2359,7 +2784,12 @@
      "flat_rate_percent": 0.03,
      "single_trip_percent": 0.002,
      "single_trip_max_trips": 180,
-     "car_months": 12
+     "car_months": 12,
+     "meal_allowance_partial": 14.0,
+     "meal_allowance_full": 28.0,
+     "meal_min_hours": 8.0,
+     "meal_cut_breakfast_percent": 20.0,
+     "meal_cut_main_percent": 40.0
     },
     "custom": true
    }

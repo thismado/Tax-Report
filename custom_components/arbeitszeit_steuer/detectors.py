@@ -46,6 +46,7 @@ from .models import CarEvent, CarEventEntry, SuggestionKind
 if TYPE_CHECKING:
     from .assistant import SuggestionAssistant
     from .coordinator import ArbeitszeitCoordinator
+    from .trips import TripTracker
 
 _LOGGER = logging.getLogger(__name__)
 _IGNORED_STATES = (STATE_UNAVAILABLE, STATE_UNKNOWN)
@@ -82,11 +83,13 @@ class Detectors:
         hass: HomeAssistant,
         coordinator: ArbeitszeitCoordinator,
         assistant: SuggestionAssistant,
+        trips: TripTracker | None = None,
     ) -> None:
         """Initialise."""
         self.hass = hass
         self.coordinator = coordinator
         self.assistant = assistant
+        self.trips = trips
         self._laptop_timer: CALLBACK_TYPE | None = None
         self._left_home_at: datetime | None = None
 
@@ -255,6 +258,9 @@ class Detectors:
 
     async def _async_home_arrive(self, at: datetime) -> None:
         self._left_home_at = None
+        if self.trips is not None:
+            # the trip ends at the front door; its info comes before the question
+            await self.trips.async_home_arrive(at)
         current = self.coordinator.open_session
         if current is not None and current.location == Location.BUSINESS_TRIP:
             await self.assistant.async_record_event(Location.BUSINESS_TRIP, "home_arrive", at)
@@ -269,6 +275,8 @@ class Detectors:
 
     async def _async_home_leave(self, at: datetime) -> None:
         self._left_home_at = at
+        if self.trips is not None:
+            await self.trips.async_home_leave(at)
         current = self.coordinator.open_session
         if current is not None and current.location == Location.BUSINESS_TRIP:
             return

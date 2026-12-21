@@ -152,6 +152,10 @@ CONF_CAR_TRACKER: Final = "car_tracker"
 CONF_ODOMETER_SENSOR: Final = "odometer_sensor"
 CONF_LIST_PRICE: Final = "list_price"
 CONF_EV_FACTOR: Final = "ev_factor"
+# Business trips: tax-free reimbursement by the employer ("full"/"none") and
+# whether breakfast is usually provided after an overnight stay
+CONF_TRIP_REIMBURSEMENT: Final = "trip_reimbursement"
+CONF_TRIP_BREAKFAST: Final = "trip_breakfast_default"
 
 CONF_TAX_OVERRIDES: Final = "tax_overrides"
 
@@ -215,6 +219,8 @@ DEFAULT_OPTIONS: Final[dict] = {
     CONF_TRIP_POSITION_SOURCE: POSITION_SOURCE_PERSON,
     CONF_LIST_PRICE: 0,
     CONF_EV_FACTOR: "1",
+    CONF_TRIP_REIMBURSEMENT: "full",
+    CONF_TRIP_BREAKFAST: True,
     CONF_TAX_OVERRIDES: {},
 }
 

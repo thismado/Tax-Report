@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from custom_components.arbeitszeit_steuer.const import DOMAIN, Location
+from custom_components.arbeitszeit_steuer.const import DOMAIN, Location, Source
 from custom_components.arbeitszeit_steuer.websocket import key_for_unique_id
 
 from .conftest import SetupIntegration
@@ -147,3 +147,44 @@ async def test_day(
     assert span["open"] is True
     assert span["end"] is None
     assert today["net_minutes"] == 60
+
+
+async def test_day_with_trip(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client,
+) -> None:
+    """A day of a business trip carries the trip with its evaluation."""
+    real = dt_util.utcnow()
+    entry = await setup_integration(at="2026-03-05T08:00:00+01:00")
+    client = await _connect(hass_ws_client, hass, freezer, real)
+    coordinator = entry.runtime_data
+    trip = await coordinator.async_correct_trip(None, _at(2, 7), _at(4, 19), note="Hamburg")
+
+    await client.send_json_auto_id({"type": "arbeitszeit_steuer/day", "datum": "2026-03-03"})
+    day = (await client.receive_json())["result"]
+    assert day["day_type"] == "business_trip"
+    info = day["trip"]
+    assert info["id"] == trip.id
+    assert (info["open"], info["multi_day"], info["overnight"], info["meals"]) == (
+        False,
+        True,
+        None,
+        None,
+    )
+    assert info["note"] == "Hamburg"
+    assert [(d["date"], d["kind"], d["allowance"], d["meals"]) for d in info["days"]] == [
+        ("2026-03-02", "first", 14.0, ""),
+        ("2026-03-03", "full", 28.0, "f"),
+        ("2026-03-04", "last", 14.0, "f"),
+    ]
+    assert (info["net"], info["reimbursed_total"], info["deductible"]) == (44.8, 44.8, 0.0)
+
+    await client.send_json_auto_id({"type": "arbeitszeit_steuer/day", "datum": "2026-03-05"})
+    assert (await client.receive_json())["result"]["trip"] is None
+
+    open_trip = await coordinator.async_trip_start(_at(5, 7), Source.UI)
+    await client.send_json_auto_id({"type": "arbeitszeit_steuer/day"})
+    info = (await client.receive_json())["result"]["trip"]
+    assert (info["id"], info["open"], info["end"]) == (open_trip.id, True, None)

@@ -100,6 +100,14 @@ const STATES = {
   "sensor.steuer_003": {
     state: "1234.5", attributes: { jahr: 2026, hochrechnung_jahr: 5400 },
   },
+  "sensor.steuer_reisen": {
+    state: "3",
+    attributes: { jahr: 2026, eintaegig: 2, mehrtaegig: 1, laufende_reise_seit: null },
+  },
+  "sensor.steuer_verpflegung": {
+    state: "50.4",
+    attributes: { jahr: 2026, kuerzungen: 11.2, erstattet: 50.4, absetzbar: 0 },
+  },
 };
 
 const MAP = {
@@ -118,6 +126,8 @@ const MAP = {
   "tax_current.office_days": "sensor.steuer_buero",
   "tax_current.home_office_allowance": "sensor.steuer_pauschale",
   "tax_current.flat_rate_value": "sensor.steuer_003",
+  "tax_current.business_trips": "sensor.steuer_reisen",
+  "tax_current.meal_allowance": "sensor.steuer_verpflegung",
   "tax_previous.office_days": null,
 };
 
@@ -133,6 +143,22 @@ const DAY = {
   ],
   breaks: [{ id: "b1", start: null, end: null, minutes: 15, source: "service", note: null }],
   open_session: { id: "open1", start: "2026-03-02T07:58:00+01:00", location: "office" },
+};
+
+// a day of a business trip (02.–04.03.); breakfast after both nights
+const TRIP = {
+  id: "t1", open: false, start: "2026-03-02T07:00:00+01:00", end: "2026-03-04T19:00:00+01:00",
+  source: "business_trip", note: "Hamburg", overnight: null, multi_day: true, meals: null,
+  reimbursed: null,
+  days: [
+    { date: "2026-03-02", kind: "first", allowance: 14, meals: "", cut: 0, net: 14,
+      reimbursed: 14, deductible: 0 },
+    { date: "2026-03-03", kind: "full", allowance: 28, meals: "f", cut: 5.6, net: 22.4,
+      reimbursed: 22.4, deductible: 0 },
+    { date: "2026-03-04", kind: "last", allowance: 14, meals: "f", cut: 5.6, net: 8.4,
+      reimbursed: 8.4, deductible: 0 },
+  ],
+  allowance: 56, cut: 11.2, net: 44.8, reimbursed_total: 44.8, deductible: 0,
 };
 
 async function setup(page, language) {
@@ -238,6 +264,8 @@ const fill = (page, id, selector, value) =>
   );
 const lastCall = (page) => page.evaluate(() => window.calls[window.calls.length - 1]);
 const settle = (page) => page.waitForTimeout(50);
+const lastService = (page) =>
+  page.evaluate(() => window.calls.filter((c) => c.type === "call_service").pop());
 
 async function testGerman(page) {
   await setup(page, "de");
@@ -398,6 +426,61 @@ async function testGerman(page) {
   call = (await page.evaluate(() => window.calls.filter((c) => c.type.endsWith("/day")))).pop();
   assert.equal(call.datum, "2026-03-01");
 
+  // business trip: add on a day without trip
+  await click(page, "correction-card", "[data-add-trip]");
+  await fill(page, "correction-card", "[data-form] [name=rueckkehr]", "2026-03-02T17:30");
+  await fill(page, "correction-card", "[data-form] [name=notiz]", "Kunde");
+  await click(page, "correction-card", "[data-submit]");
+  await settle(page);
+  call = await lastService(page);
+  assert.equal(call.service, "correct_trip");
+  assert.deepEqual(call.service_data, {
+    abfahrt: "2026-03-02T07:00", rueckkehr: "2026-03-02T17:30", notiz: "Kunde",
+  });
+
+  // a day of a trip: row with the allowance of the day, meals per day
+  await page.evaluate((trip) => (window.dayData = { ...window.dayData, trip }), TRIP);
+  await click(page, "correction-card", "[data-shift='1']");
+  await settle(page);
+  let tripText = await text(page, "correction-card");
+  assert.match(tripText, /02\.03\. 07:00 – 04\.03\. 19:00 Dienstreise · mehrtägig · Hamburg/);
+  assert.match(tripText, /An diesem Tag: 14,00\s€/);
+  assert.match(tripText, /Reise: 44,80\s€ nach Kürzung, erstattet 44,80\s€, absetzbar 0,00\s€/);
+  assert.doesNotMatch(tripText, /Dienstreise nachtragen/);
+  await click(page, "correction-card", "[data-trip-edit=t1]");
+  tripText = await text(page, "correction-card");
+  assert.match(tripText, /Gestellte Mahlzeiten/);
+  // nothing changed
+  await click(page, "correction-card", "[data-submit]");
+  await settle(page);
+  assert.match(await text(page, "correction-card"), /Keine Änderung\./);
+  await click(page, "correction-card", "[data-trip-edit=t1]");
+  await click(page, "correction-card", "[data-meal='2026-03-02:a']");
+  await fill(page, "correction-card", "[data-form] [name=erstattet]", "20");
+  await fill(page, "correction-card", "[data-form] [name=uebernachtung]", "nein");
+  await click(page, "correction-card", "[data-submit]");
+  await settle(page);
+  call = await lastService(page);
+  assert.deepEqual(call.service_data, {
+    reise_id: "t1",
+    uebernachtung: "nein",
+    erstattet: 20,
+    mahlzeiten: { "2026-03-02": "a", "2026-03-03": "f", "2026-03-04": "f" },
+  });
+  await click(page, "correction-card", "[data-trip-remove=t1]");
+  assert.match(
+    await text(page, "correction-card"),
+    /Dienstreise 02\.03\. 07:00 – 04\.03\. 19:00 entfernen\?/
+  );
+  await click(page, "correction-card", "[data-submit]");
+  await settle(page);
+  assert.deepEqual((await lastService(page)).service_data, { reise_id: "t1", loeschen: true });
+  if (SCREENSHOTS) {
+    await click(page, "correction-card", "[data-trip-edit=t1]");
+    await page.screenshot({ path: path.join(SCREENSHOTS, "cards-trip-de.png"), fullPage: true });
+    await click(page, "correction-card", "[data-close]");
+  }
+
   // tax: 152 of 180 is in the warning range
   const tax = await text(page, "tax-card");
   assert.match(tax, /Steuer 2026/);
@@ -405,6 +488,10 @@ async function testGerman(page) {
   assert.match(tax, /noch 28 bis 180/);
   assert.match(tax, /40 \/ 210/);
   assert.match(tax, /keine Steuerberatung/);
+  assert.match(tax, /Dienstreisen\s*Reisen\s*3 \(2 eintägig · 1 mehrtägig\)/);
+  assert.match(tax, /Verpflegungspauschalen\s*50,40\s€/);
+  assert.match(tax, /Kürzung für Mahlzeiten\s*−11,20\s€/);
+  assert.match(tax, /absetzbar\s*0,00\s€/);
   const fill_color = await page.evaluate(
     () => document.getElementById("tax-card").shadowRoot.querySelector(".fill").style.background
   );
@@ -441,6 +528,7 @@ async function testEnglish(page) {
   assert.match(suggestions, /Other time/);
   assert.match(await text(page, "correction-card"), /05:00–06:00 Home office/);
   assert.match(await text(page, "tax-card"), /not tax advice/);
+  assert.match(await text(page, "tax-card"), /Trips\s*3 \(2 one-day · 1 multi-day\)/);
   if (SCREENSHOTS) {
     await page.screenshot({ path: path.join(SCREENSHOTS, "cards-en.png"), fullPage: true });
   }

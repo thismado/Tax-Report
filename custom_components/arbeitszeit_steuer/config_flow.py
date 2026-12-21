@@ -50,11 +50,13 @@ from .const import (
     CONF_REMINDER_TIME,
     CONF_SUGGESTION_REMINDER_MINUTES,
     CONF_TAX_OVERRIDES,
+    CONF_TRIP_BREAKFAST,
     CONF_TRIP_CALENDAR,
     CONF_TRIP_DISTANCE_KM,
     CONF_TRIP_DISTANCE_RULE,
     CONF_TRIP_KEYWORD,
     CONF_TRIP_POSITION_SOURCE,
+    CONF_TRIP_REIMBURSEMENT,
     CONF_WORKDAY_ENTITY,
     CONF_WORKDAYS,
     DEFAULT_OPTIONS,
@@ -75,6 +77,7 @@ from .tax_params import OVERRIDABLE_FIELDS, default_parameters, get_tax_paramete
 ACTION_DOMAINS = ["light", "switch", "scene", "script", "input_boolean", "fan"]
 # Option keys must be valid translation keys ([a-z0-9_-]), hence "0_5" for 0.5
 EV_FACTORS = ["1", "0_5", "0_25"]
+TRIP_REIMBURSEMENTS = ["full", "none"]
 CONF_TAX_YEAR = "tax_year"
 
 
@@ -256,6 +259,17 @@ def _car_schema() -> vol.Schema:
     )
 
 
+def _travel_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_TRIP_REIMBURSEMENT): _select(
+                TRIP_REIMBURSEMENTS, "trip_reimbursement"
+            ),
+            vol.Required(CONF_TRIP_BREAKFAST): _BOOL,
+        }
+    )
+
+
 def _tax_select_schema() -> vol.Schema:
     year = dt_util.now().year
     years = [str(y) for y in (year - 1, year, year + 1)]
@@ -273,6 +287,11 @@ def tax_year_schema() -> vol.Schema:
             vol.Required("single_trip_percent"): _number(0, 1, 0.001, "%"),
             vol.Required("single_trip_max_trips"): _number(0, 366, 1),
             vol.Required("car_months"): _number(0, 12, 1),
+            vol.Required("meal_allowance_partial"): _number(0, 200, 0.01, "€"),
+            vol.Required("meal_allowance_full"): _number(0, 200, 0.01, "€"),
+            vol.Required("meal_min_hours"): _number(0, 24, 0.25, "h"),
+            vol.Required("meal_cut_breakfast_percent"): _number(0, 100, 1, "%"),
+            vol.Required("meal_cut_main_percent"): _number(0, 100, 1, "%"),
         }
     )
 
@@ -403,6 +422,7 @@ PAGES: Final[dict[str, tuple[_Section, ...]]] = {
     ),
     "car_tax": (
         _Section("car", lambda _: _car_schema(), collapsed=False),
+        _Section("travel", lambda _: _travel_schema()),
         _Section("tax", lambda _: _tax_select_schema(), store=False),
     ),
     "actions": tuple(

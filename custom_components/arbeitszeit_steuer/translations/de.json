@@ -223,6 +223,18 @@
               "ev_factor": "1 = Verbrenner, 0,5 = Hybrid/teures E-Auto, 0,25 = E-Auto unterhalb der Preisgrenze."
             }
           },
+          "travel": {
+            "name": "Dienstreisen und Verpflegung",
+            "description": "Eintägig über 8 h: 14 €. Mit Übernachtung: An- und Abreisetag je 14 €, Zwischentage 28 €. Gestellte Mahlzeiten kürzen die Pauschale. Dreimonatsfrist und Ausland werden nicht berücksichtigt.",
+            "data": {
+              "trip_reimbursement": "Erstattung durch den Arbeitgeber",
+              "trip_breakfast_default": "Frühstück bei Übernachtung meist gestellt"
+            },
+            "data_description": {
+              "trip_reimbursement": "Was der Arbeitgeber steuerfrei erstattet, ist nicht absetzbar. Der Betrag lässt sich je Reise in der Korrektur-Karte ändern.",
+              "trip_breakfast_default": "Kürzt die Pauschale am Morgen nach jeder Übernachtung um das Frühstück. Mahlzeiten je Tag lassen sich in der Korrektur-Karte ändern."
+            }
+          },
           "tax": {
             "name": "Steuerparameter anpassen",
             "description": "Pauschalen und Prozentsätze kommen aus der zentralen Parameterdatei. Zum Anpassen ein Jahr wählen; nach dem Absenden folgt die Seite mit den Werten.",
@@ -270,7 +282,16 @@
           "flat_rate_percent": "Dienstwagen pauschal (% je km und Monat)",
           "single_trip_percent": "Dienstwagen Einzelbewertung (% je km und Fahrt)",
           "single_trip_max_trips": "Höchstens Fahrten",
-          "car_months": "Monate mit Dienstwagen"
+          "car_months": "Monate mit Dienstwagen",
+          "meal_allowance_partial": "Verpflegungspauschale An-/Abreisetag und eintägig",
+          "meal_allowance_full": "Verpflegungspauschale Zwischentag (24 h)",
+          "meal_min_hours": "Eintägige Reise: mehr als",
+          "meal_cut_breakfast_percent": "Kürzung Frühstück (% der Tagespauschale)",
+          "meal_cut_main_percent": "Kürzung Mittag-/Abendessen (% der Tagespauschale)"
+        },
+        "data_description": {
+          "meal_cut_breakfast_percent": "Gerechnet von der Pauschale für den Zwischentag (24 h).",
+          "meal_cut_main_percent": "Gerechnet von der Pauschale für den Zwischentag (24 h)."
         }
       }
     },
@@ -296,6 +317,19 @@
       "options": {
         "person": "Person",
         "car": "Dienstwagen"
+      }
+    },
+    "trip_reimbursement": {
+      "options": {
+        "full": "Volle Pauschalen",
+        "none": "Keine"
+      }
+    },
+    "overnight": {
+      "options": {
+        "automatisch": "Automatisch (Rückkehr an einem späteren Tag)",
+        "ja": "Ja",
+        "nein": "Nein (über Nacht ohne Übernachtung)"
       }
     },
     "ev_factor": {
@@ -523,6 +557,13 @@
         "name": "Dienstreisetage",
         "unit_of_measurement": "Tage"
       },
+      "business_trips": {
+        "name": "Dienstreisen",
+        "unit_of_measurement": "Reisen"
+      },
+      "meal_allowance": {
+        "name": "Verpflegungspauschalen"
+      },
       "vacation_days": {
         "name": "Urlaubstage",
         "unit_of_measurement": "Tage"
@@ -641,6 +682,44 @@
         }
       }
     },
+    "correct_trip": {
+      "name": "Dienstreise korrigieren",
+      "description": "Dienstreise für die Verpflegungspauschalen nachtragen, korrigieren, löschen oder die laufende beenden. Das Original bleibt erhalten.",
+      "fields": {
+        "reise_id": {
+          "name": "Reise-ID",
+          "description": "ID aus der Korrektur-Karte. Leer = neue Reise nachtragen."
+        },
+        "abfahrt": {
+          "name": "Abfahrt",
+          "description": "Verlassen der Wohnung (oder der ersten Tätigkeitsstätte)."
+        },
+        "rueckkehr": {
+          "name": "Rückkehr",
+          "description": "Ankunft zu Hause. Bei der laufenden Reise beendet sie die Reise."
+        },
+        "uebernachtung": {
+          "name": "Übernachtung",
+          "description": "„Nein“ für eine Reise über Nacht ohne Übernachtung (zählt als eintägig)."
+        },
+        "mahlzeiten": {
+          "name": "Gestellte Mahlzeiten",
+          "description": "Je Tag f = Frühstück, m = Mittag, a = Abend, z. B. 2026-12-16=f, 2026-12-17=fm. „automatisch“ = Frühstück nach jeder Nacht laut Einstellung, leer = keine."
+        },
+        "erstattet": {
+          "name": "Erstattet",
+          "description": "Steuerfrei erstatteter Betrag dieser Reise. Leer = laut Einstellung."
+        },
+        "notiz": {
+          "name": "Notiz",
+          "description": "Z. B. Ziel oder Anlass."
+        },
+        "loeschen": {
+          "name": "Löschen",
+          "description": "Reise als gelöscht markieren; die laufende Reise wird verworfen."
+        }
+      }
+    },
     "add_pause": {
       "name": "Pause nachtragen",
       "description": "Pause als Zeitraum oder Dauer nachtragen (wird auf die volle Pause aufgerundet) oder mit Pausen-ID löschen.",
@@ -699,7 +778,7 @@
     },
     "export": {
       "name": "Exportieren",
-      "description": "CSV nach /config/arbeitszeit_steuer/export/: Sitzungen, Tage, Steuerübersicht.",
+      "description": "CSV nach /config/arbeitszeit_steuer/export/: Sitzungen, Tage, Dienstreisen, Steuerübersicht.",
       "fields": {
         "von": {
           "name": "Von",
@@ -838,6 +917,30 @@
     },
     "dashboard_failed": {
       "message": "Das Dashboard konnte nicht angelegt werden: {error}"
+    },
+    "no_open_trip": {
+      "message": "Es läuft keine Dienstreise."
+    },
+    "unknown_trip": {
+      "message": "Dienstreise {trip_id} wurde nicht gefunden."
+    },
+    "trip_id_required": {
+      "message": "Zum Löschen wird die Reise-ID benötigt."
+    },
+    "trip_start_end_required": {
+      "message": "Bitte Abfahrt und Rückkehr angeben."
+    },
+    "trip_end_required": {
+      "message": "Bitte die Rückkehr angeben, um die laufende Reise zu ändern."
+    },
+    "trip_end_before_start": {
+      "message": "Die Rückkehr liegt vor der Abfahrt."
+    },
+    "trip_overlap": {
+      "message": "Überschneidung mit der Dienstreise {start} bis {end}."
+    },
+    "trip_meals_invalid": {
+      "message": "Mahlzeiten für {day} passen nicht zur Reise."
     },
     "scripts_not_loaded": {
       "message": "Die Skript-Integration von Home Assistant ist nicht geladen (z. B. im Wiederherstellungsmodus). Mit „Nur Konfiguration“ gibt es die Skripte zum Kopieren."

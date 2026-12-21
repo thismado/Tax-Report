@@ -96,6 +96,49 @@ correct_session:
       selector:
         boolean:
 
+correct_trip:
+  fields:
+    reise_id:
+      selector:
+        text:
+    abfahrt:
+      example: "2026-12-15 07:10"
+      selector:
+        datetime:
+    rueckkehr:
+      example: "2026-12-17 18:40"
+      selector:
+        datetime:
+    uebernachtung:
+      selector:
+        select:
+          translation_key: overnight
+          options:
+            - automatisch
+            - "ja"
+            - "nein"
+    mahlzeiten:
+      example: "2026-12-16=f, 2026-12-17=fm"
+      selector:
+        text:
+    erstattet:
+      example: 44.8
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.01
+          mode: box
+          unit_of_measurement: "€"
+    notiz:
+      example: Kundentermin Hamburg
+      selector:
+        text:
+    loeschen:
+      default: false
+      selector:
+        boolean:
+
 add_pause:
   fields:
     datum:
