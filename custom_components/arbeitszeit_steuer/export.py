@@ -1,4 +1,4 @@
-"""CSV export: sessions, days and tax overview.
+"""CSV export: sessions, days, business trips and tax overview.
 
 Files use ``;`` as separator, a decimal comma and UTF-8 with BOM so that
 Numbers and Excel open them directly. The first five session columns match
@@ -190,22 +190,85 @@ def tax_rows(coordinator: ArbeitszeitCoordinator, year: int) -> list[list[Any]]:
         ["Differenz zugunsten Einzelbewertung (€)", de_number(r.difference)],
         ["Verbleibende Fahrten", r.remaining_trips],
         ["Dienstreisetage", c.business_trip_days],
+        ["Dienstreisen eintägig", snap.travel.single_trips],
+        ["Dienstreisen mehrtägig", snap.travel.multi_day_trips],
+        [
+            f"Tage mit {de_number(p.meal_allowance_partial)} € (An-/Abreise, eintägig)",
+            snap.travel.days_partial,
+        ],
+        [f"Tage mit {de_number(p.meal_allowance_full)} € (Zwischentage)", snap.travel.days_full],
+        ["Verpflegungspauschalen (€)", de_number(snap.travel.allowance)],
+        ["Kürzung für Mahlzeiten (€)", de_number(snap.travel.cut)],
+        ["Vom Arbeitgeber erstattet (€)", de_number(snap.travel.reimbursed)],
+        ["Verpflegungsmehraufwand absetzbar (€)", de_number(snap.travel.deductible)],
         ["Urlaubstage", c.vacation_days],
         ["Krankheitstage", c.sick_days],
         ["Hinweis", DISCLAIMER],
     ]
 
 
+_MEAL_LABELS = {"f": "Frühstück", "m": "Mittagessen", "a": "Abendessen"}
+
+
+def trip_rows(coordinator: ArbeitszeitCoordinator, first: date, last: date) -> list[list[Any]]:
+    """Business trips touching ``first``..``last``, one row per calendar day."""
+    rows: list[list[Any]] = [
+        [
+            "Reise",
+            "Abfahrt",
+            "Rückkehr",
+            "Art",
+            "Datum",
+            "Abwesenheit (h)",
+            "Pauschale (€)",
+            "Mahlzeiten",
+            "Kürzung (€)",
+            "Erstattet (€)",
+            "Absetzbar (€)",
+            "Notiz",
+        ]
+    ]
+    for number, trip in enumerate(
+        (
+            t
+            for t in coordinator.ledger.trips()
+            if dt_util.as_local(t.start).date() <= last and dt_util.as_local(t.end).date() >= first
+        ),
+        start=1,
+    ):
+        result = coordinator.trip_result(trip)
+        kind = "mehrtägig" if result.overnight else "eintägig"
+        for day in result.days:
+            rows.append(
+                [
+                    number,
+                    dt_util.as_local(trip.start).strftime("%Y-%m-%d %H:%M"),
+                    dt_util.as_local(trip.end).strftime("%Y-%m-%d %H:%M"),
+                    kind,
+                    day.day.isoformat(),
+                    _hours(day.minutes),
+                    de_number(day.allowance),
+                    ", ".join(_MEAL_LABELS[m] for m in day.meals),
+                    de_number(day.cut),
+                    de_number(day.reimbursed),
+                    de_number(day.deductible),
+                    trip.note or "",
+                ]
+            )
+    return rows
+
+
 async def async_export(
     coordinator: ArbeitszeitCoordinator, first: date, last: date
 ) -> dict[str, Any]:
-    """Write the three CSV files and return their paths."""
+    """Write the CSV files and return their paths."""
     hass = coordinator.hass
     folder = Path(hass.config.path(EXPORT_DIR))
     suffix = f"{first.isoformat()}_{last.isoformat()}"
     files: dict[str, list[list[Any]]] = {
         f"sitzungen_{suffix}.csv": session_rows(coordinator, first, last),
         f"tage_{suffix}.csv": day_rows(coordinator, first, last),
+        f"reisen_{suffix}.csv": trip_rows(coordinator, first, last),
     }
     for year in range(first.year, last.year + 1):
         files[f"steuer_{year}.csv"] = tax_rows(coordinator, year)

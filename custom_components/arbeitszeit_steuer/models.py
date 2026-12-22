@@ -271,6 +271,27 @@ class DayClosingEntry(JournalEntry):
         return self.net_minutes - self.target_minutes
 
 
+@dataclass(kw_only=True)
+class TripEntry(JournalEntry):
+    """A business trip from departure to return (for the meal allowances).
+
+    ``day`` is the day of departure. ``None`` values mean automatic:
+    ``overnight`` from the dates, ``meals`` and ``reimbursed`` from the options.
+    ``meals`` maps ISO dates to the provided meals ("f", "m", "a").
+    """
+
+    KIND: ClassVar[str] = "trip"
+
+    start: datetime
+    end: datetime
+    overnight: bool | None = None
+    meals: dict[str, str] | None = None
+    reimbursed: float | None = None
+    supersedes: str | None = None
+
+    _DATETIME_FIELDS = frozenset({"created", "start", "end"})
+
+
 ENTRY_TYPES: dict[str, type[JournalEntry]] = {
     cls.KIND: cls
     for cls in (
@@ -283,6 +304,7 @@ ENTRY_TYPES: dict[str, type[JournalEntry]] = {
         CarEventEntry,
         OdometerEntry,
         DayClosingEntry,
+        TripEntry,
     )
 }
 
@@ -313,6 +335,18 @@ class OpenSession(_Serializable):
         "location": Location,
         "source": Source,
     }
+
+
+@dataclass(kw_only=True)
+class OpenTrip(_Serializable):
+    """The business trip in progress (written as ``TripEntry`` on return)."""
+
+    id: str = field(default_factory=new_id)
+    start: datetime
+    source: Source
+
+    _DATETIME_FIELDS = frozenset({"start"})
+    _ENUM_FIELDS: ClassVar[dict[str, type[StrEnum]]] = {"source": Source}
 
 
 class SuggestionKind(StrEnum):

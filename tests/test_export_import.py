@@ -122,6 +122,17 @@ async def test_export(
     )
     await setup_integration(distance_km=25, list_price=50000, ev_factor="0_25")
     await _import(hass, "sitzungen.csv")
+    await hass.services.async_call(
+        DOMAIN,
+        "correct_trip",
+        {
+            "abfahrt": "2026-01-07 18:00",
+            "rueckkehr": "2026-01-08 20:00",
+            "notiz": "Messe",
+            "erstattet": 0,
+        },
+        blocking=True,
+    )
     result = await hass.services.async_call(
         DOMAIN,
         "export",
@@ -133,6 +144,7 @@ async def test_export(
     assert [f.name for f in files] == [
         "sitzungen_2026-01-05_2026-01-09.csv",
         "tage_2026-01-05_2026-01-09.csv",
+        "reisen_2026-01-05_2026-01-09.csv",
         "steuer_2026.csv",
     ]
     raw = files[0].read_bytes()
@@ -148,7 +160,18 @@ async def test_export(
     assert days[2].split(";")[2] == "Büro"
     assert days[2].split(";")[10] == "ja"
 
-    tax = files[2].read_text(encoding="utf-8-sig")
+    trips = files[2].read_text(encoding="utf-8-sig").splitlines()
+    assert trips[0].startswith("Reise;Abfahrt;Rückkehr;Art;Datum")
+    # breakfast after the night by default, nothing reimbursed
+    head = "1;2026-01-07 18:00;2026-01-08 20:00;mehrtägig"
+    assert trips[1:] == [
+        f"{head};2026-01-07;6,00;14,00;;0,00;0,00;14,00;Messe",
+        f"{head};2026-01-08;20,00;14,00;Frühstück;5,60;0,00;8,40;Messe",
+    ]
+
+    tax = files[3].read_text(encoding="utf-8-sig")
+    assert "Dienstreisen mehrtägig;1" in tax
+    assert "Verpflegungsmehraufwand absetzbar (€);22,40" in tax
     assert "Bürotage;1" in tax
     assert "Geldwerter Vorteil 0,002 % je Fahrt (€);6,25" in tax
     assert "ersetzt keine Steuerberatung" in tax

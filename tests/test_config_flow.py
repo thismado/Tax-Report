@@ -111,7 +111,7 @@ async def test_options_menu_has_five_pages(
         "general": ["person", "notifications", "dashboard"],
         "worktime": ["target", "workdays", "absence"],
         "detection": ["laptop", "office", "business_trip"],
-        "car_tax": ["car", "tax"],
+        "car_tax": ["car", "travel", "tax"],
         "actions": ["homeoffice", "office", "business_trip"],
     }
     for page, sections in expected.items():
@@ -218,6 +218,11 @@ async def test_options_tax_year(hass: HomeAssistant, setup_integration: SetupInt
         "single_trip_percent": 0.002,
         "single_trip_max_trips": 180,
         "car_months": 10,
+        "meal_allowance_partial": 14,
+        "meal_allowance_full": 28,
+        "meal_min_hours": 8,
+        "meal_cut_breakfast_percent": 20,
+        "meal_cut_main_percent": 40,
     }
     result = await hass.config_entries.options.async_configure(result["flow_id"], values)
     assert result["type"] is FlowResultType.CREATE_ENTRY

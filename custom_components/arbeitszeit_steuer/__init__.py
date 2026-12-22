@@ -17,9 +17,11 @@ from .cards import async_reload_notice, async_setup_cards
 from .const import DOMAIN, LIVE_KEYS, SIGNAL_SETTINGS
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .dashboard import async_check_settings_view, async_ensure_dashboard
+from .day_checks import DayChecks, async_remove_issues
 from .detectors import Detectors
 from .services import async_setup_services
 from .settings_page import async_setup_settings_websocket
+from .trips import TripTracker
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -53,7 +55,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     assistant = SuggestionAssistant(hass, coordinator)
     coordinator.assistant = assistant
     await assistant.async_setup()
-    await Detectors(hass, coordinator, assistant).async_setup()
+    trips = TripTracker(hass, coordinator, assistant)
+    coordinator.trips = trips
+    await trips.async_setup()
+    await Detectors(hass, coordinator, assistant, trips).async_setup()
+    day_checks = DayChecks(hass, coordinator, assistant)
+    coordinator.day_checks = day_checks
+    await day_checks.async_setup()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
@@ -71,6 +79,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
 async def async_unload_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> None:
+    """Removed: its repair issues go too (the journal files stay)."""
+    async_remove_issues(hass)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> None:

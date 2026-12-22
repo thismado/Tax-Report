@@ -31,6 +31,15 @@ class TaxYearParameters:
     single_trip_max_trips: int  # at most 180 trips per year
     # Months with a company car in this year (not a tax rate, but per year)
     car_months: int = 12
+    # Business trips (Verpflegungspauschalen, domestic): partial allowance for
+    # one-day trips over the minimum hours and for the first/last day of a
+    # trip with overnight stay, full allowance for days in between; provided
+    # meals cut a share of the full allowance
+    meal_allowance_partial: float = 14.0
+    meal_allowance_full: float = 28.0
+    meal_min_hours: float = 8.0
+    meal_cut_breakfast_percent: float = 20.0
+    meal_cut_main_percent: float = 40.0
 
     def as_dict(self) -> dict[str, Any]:
         """Return the parameters as a plain dict (without the year)."""
@@ -71,6 +80,11 @@ OVERRIDABLE_FIELDS: tuple[str, ...] = (
     "single_trip_percent",
     "single_trip_max_trips",
     "car_months",
+    "meal_allowance_partial",
+    "meal_allowance_full",
+    "meal_min_hours",
+    "meal_cut_breakfast_percent",
+    "meal_cut_main_percent",
 )
 _INT_FIELDS = {"home_office_max_days", "single_trip_max_trips", "car_months"}
 

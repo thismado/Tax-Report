@@ -18,10 +18,10 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import DOMAIN
-from .coordinator import ArbeitszeitConfigEntry
+from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .entity import DEVICE_TAX_CURRENT, DEVICE_TAX_PREVIOUS
 from .ledger import Span, target_for_day
-from .models import BreakEntry
+from .models import BreakEntry, TripEntry
 
 WS_ENTITIES = f"{DOMAIN}/entities"
 WS_SUBSCRIBE_ENTITIES = f"{DOMAIN}/subscribe_entities"
@@ -141,6 +141,55 @@ def _break(entry: BreakEntry) -> dict[str, Any]:
     }
 
 
+def _trip(coordinator: ArbeitszeitCoordinator, trip_id: str | None) -> dict[str, Any] | None:
+    """The business trip touching a day, with its evaluation per calendar day."""
+    if trip_id is None:
+        return None
+    current = coordinator.open_trip
+    if current is not None and current.id == trip_id:
+        return {
+            "id": current.id,
+            "open": True,
+            "start": _iso(current.start),
+            "end": None,
+            "source": current.source.value,
+        }
+    trip = coordinator.ledger.get(trip_id)
+    if not isinstance(trip, TripEntry):
+        return None
+    result = coordinator.trip_result(trip)
+    return {
+        "id": trip.id,
+        "open": False,
+        "start": _iso(trip.start),
+        "end": _iso(trip.end),
+        "source": trip.source.value,
+        "note": trip.note,
+        "overnight": trip.overnight,  # None: automatic
+        "multi_day": result.overnight,
+        "meals": trip.meals,  # None: automatic
+        "reimbursed": trip.reimbursed,  # None: from the options
+        "days": [
+            {
+                "date": d.day.isoformat(),
+                "kind": d.kind.value,
+                "allowance": float(d.allowance),
+                "meals": d.meals,
+                "cut": float(d.cut),
+                "net": float(d.net),
+                "reimbursed": float(d.reimbursed),
+                "deductible": float(d.deductible),
+            }
+            for d in result.days
+        ],
+        "allowance": float(result.allowance),
+        "cut": float(result.cut),
+        "net": float(result.net),
+        "reimbursed_total": float(result.reimbursed),
+        "deductible": float(result.deductible),
+    }
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_DAY, vol.Optional("datum"): cv.date})
 @callback
 def ws_day(
@@ -189,6 +238,7 @@ def ws_day(
             }
             if open_session
             else None,
+            "trip": _trip(coordinator, summary.trip_id),
         },
     )
 

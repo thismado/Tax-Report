@@ -283,6 +283,7 @@ class TaxSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[TaxSnapshot], Any]
     attr_fn: Callable[[TaxSnapshot], dict[str, Any]] | None = None
+    open_trip_attr: bool = False  # current year: departure of the trip in progress
 
 
 _EUR = {
@@ -318,6 +319,30 @@ TAX_SENSORS: tuple[TaxSensorDescription, ...] = (
         key="business_trip_days",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda t: t.counts.business_trip_days,
+    ),
+    TaxSensorDescription(
+        key="business_trips",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda t: t.travel.trips,
+        attr_fn=lambda t: {
+            "eintaegig": t.travel.single_trips,
+            "mehrtaegig": t.travel.multi_day_trips,
+            "tage_teilpauschale": t.travel.days_partial,
+            "tage_vollpauschale": t.travel.days_full,
+        },
+        open_trip_attr=True,
+    ),
+    TaxSensorDescription(
+        key="meal_allowance",
+        value_fn=lambda t: _money(t.travel.net),
+        attr_fn=lambda t: {
+            "pauschalen": _money(t.travel.allowance),
+            "kuerzungen": _money(t.travel.cut),
+            "erstattet": _money(t.travel.reimbursed),
+            "absetzbar": _money(t.travel.deductible),
+        },
+        open_trip_attr=True,
+        **_EUR,
     ),
     TaxSensorDescription(
         key="vacation_days",
@@ -410,6 +435,9 @@ class TaxSensor(ArbeitszeitEntity, SensorEntity):
         attributes: dict[str, Any] = {"jahr": snapshot.year}
         if self.entity_description.attr_fn is not None:
             attributes.update(self.entity_description.attr_fn(snapshot))
+        if self.entity_description.open_trip_attr and self._device == DEVICE_TAX_CURRENT:
+            trip = self.coordinator.data.open_trip
+            attributes["laufende_reise_seit"] = trip.start.isoformat() if trip else None
         return attributes
 
 

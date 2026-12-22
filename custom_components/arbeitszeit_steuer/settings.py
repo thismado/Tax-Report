@@ -22,6 +22,8 @@ from .const import (
     CONF_LIST_PRICE,
     CONF_REMINDER_TIME,
     CONF_TAX_OVERRIDES,
+    CONF_TRIP_BREAKFAST,
+    CONF_TRIP_REIMBURSEMENT,
     CONF_WORKDAYS,
     DEFAULT_OPTIONS,
     OLD_DEFAULT_DASHBOARD_PATH,
@@ -140,6 +142,16 @@ class Settings:
     def reminder_time(self) -> time:
         """Time of the "still clocked in?" reminder."""
         return parse_clock(self.options[CONF_REMINDER_TIME], time(20, 0))
+
+    @property
+    def trip_reimbursement(self) -> str:
+        """Tax-free reimbursement of the meal allowances ("full" or "none")."""
+        return str(self.options.get(CONF_TRIP_REIMBURSEMENT) or "full")
+
+    @property
+    def trip_breakfast_default(self) -> bool:
+        """Breakfast is usually provided after an overnight stay."""
+        return bool(self.options.get(CONF_TRIP_BREAKFAST, True))
 
     def tax_parameters(self, year: int) -> TaxYearParameters:
         """Tax parameters of ``year`` with overrides."""

@@ -1,3 +1,5 @@
 pytest-homeassistant-custom-component==0.13.375
 # frontend dependency of the integration (version of the HA release above)
 home-assistant-frontend==20260930.5
+# habluetooth 10 removed recover_adapter, which the test plugin above patches
+habluetooth==7.2.2

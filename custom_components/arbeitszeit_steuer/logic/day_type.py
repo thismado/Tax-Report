@@ -25,7 +25,7 @@ class DayTypeResult:
 
 
 def resolve_day_type(
-    session_locations: Iterable[Location], manual: DayType | None
+    session_locations: Iterable[Location], manual: DayType | None, on_trip: bool = False
 ) -> DayTypeResult:
     """Resolve the day type from the locations of the day's sessions.
 
@@ -34,7 +34,8 @@ def resolve_day_type(
     * A manually set work type takes part in the priority comparison.
     * A manually set vacation/sick/free day is overridden by work sessions;
       the result reports this so the UI can show a hint.
-    * Without sessions the manual type applies, otherwise the day is free.
+    * Without sessions the manual type applies; a day of a business trip
+      (``on_trip``) is a business trip day, otherwise the day is free.
     """
     locations = list(session_locations)
     candidates = {LOCATION_TO_DAY_TYPE[loc] for loc in locations}
@@ -46,4 +47,6 @@ def resolve_day_type(
         overridden = manual if (manual in ABSENCE_DAY_TYPES and locations) else None
         return DayTypeResult(best, overridden)
 
+    if manual is None and on_trip:
+        return DayTypeResult(DayType.BUSINESS_TRIP)
     return DayTypeResult(manual or DayType.FREE)

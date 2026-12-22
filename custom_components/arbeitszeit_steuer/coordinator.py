@@ -31,6 +31,14 @@ from .ledger import DaySummary, Ledger, YearCounts, target_for_day
 from .logic.breaks import BreakRule, work_needed_for_target
 from .logic.split import combine_local, floor_minute, minutes_between, split_at_midnight
 from .logic.tax import TaxInput, TaxResult, compute_tax
+from .logic.travel import (
+    TravelYear,
+    TripResult,
+    evaluate_trip,
+    local_dates,
+    normalize_meals,
+    travel_year,
+)
 from .models import (
     BreakEntry,
     DayClosingEntry,
@@ -40,9 +48,11 @@ from .models import (
     JournalEntry,
     OdometerEntry,
     OpenSession,
+    OpenTrip,
     SessionEntry,
     Suggestion,
     SuggestionStatus,
+    TripEntry,
     VoidEntry,
 )
 from .settings import Settings, merged_options
@@ -88,6 +98,7 @@ class TaxSnapshot:
     counts: YearCounts
     params: TaxYearParameters
     result: TaxResult
+    travel: TravelYear
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +120,7 @@ class ArbeitszeitData:
     target_break_minutes: int | None
     open_suggestions: int
     forgotten: bool
+    open_trip: OpenTrip | None
     tax_current: TaxSnapshot
     tax_previous: TaxSnapshot
 
@@ -139,6 +151,10 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self._session_listeners: list[Callable[[str, Location, datetime, Source], None]] = []
         # Suggestions and notifications (set up after the coordinator)
         self.assistant: Any = None
+        # Business trip capture (set up after the assistant)
+        self.trips: Any = None
+        # Repairs "Tag prüfen" (set up last)
+        self.day_checks: Any = None
 
     # ------------------------------------------------------------------
     # Setup
@@ -147,6 +163,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         """Load the journal, catch up and schedule the daily jobs."""
         await self.storage.async_load()
         self.ledger.extend(self.storage.entries())
+        if (trip := self.open_trip) is not None:
+            self.ledger.set_open_trip(trip.id, trip.start)
         await self._async_rollover()
         await self._async_catch_up()
         await self._async_refresh_calendar()
@@ -193,6 +211,12 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         """The running session."""
         raw = self.storage.state.get("open_session")
         return OpenSession.from_dict(raw) if raw else None
+
+    @property
+    def open_trip(self) -> OpenTrip | None:
+        """The business trip in progress."""
+        raw = self.storage.state.get("open_trip")
+        return OpenTrip.from_dict(raw) if raw else None
 
     def _now(self) -> datetime:
         return floor_minute(dt_util.now())
@@ -754,6 +778,237 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         return void
 
     # ------------------------------------------------------------------
+    # Business trips
+    # ------------------------------------------------------------------
+    async def async_trip_start(self, at: datetime, source: Source) -> OpenTrip:
+        """Begin a business trip (departure); a trip in progress is kept."""
+        async with self._lock:
+            if (current := self.open_trip) is not None:
+                return current
+            trip = OpenTrip(start=floor_minute(at), source=source)
+            self.storage.state["open_trip"] = trip.to_dict()
+            await self.storage.async_save_state()
+            await self._async_reclose(self.ledger.set_open_trip(trip.id, trip.start))
+        self.publish()
+        return trip
+
+    async def async_trip_end(self, at: datetime) -> TripEntry | None:
+        """End the trip in progress (return home); writes the journal entry."""
+        async with self._lock:
+            current = self.open_trip
+            if current is None:
+                return None
+            entry = await self._async_close_trip(current, floor_minute(at), {})
+        self.publish()
+        return entry
+
+    async def _async_close_trip(
+        self, current: OpenTrip, end: datetime, fields: dict[str, Any]
+    ) -> TripEntry | None:
+        """Write the open trip to the journal (lock must be held)."""
+        self.storage.state["open_trip"] = None
+        await self.storage.async_save_state()
+        changed = self.ledger.set_open_trip(None, None)
+        start = fields.pop("start", None) or current.start
+        if end <= start:
+            # no time away: nothing to record
+            await self._async_reclose(changed)
+            return None
+        entry = TripEntry(
+            day=dt_util.as_local(start).date(),
+            start=start,
+            end=end,
+            source=current.source,
+            **fields,
+        )
+        await self.async_append([entry])
+        await self._async_reclose(changed)
+        return entry
+
+    async def async_discard_trip(self) -> None:
+        """Drop the trip in progress (e.g. started by mistake)."""
+        async with self._lock:
+            if self.open_trip is None:
+                raise _error("no_open_trip")
+            self.storage.state["open_trip"] = None
+            await self.storage.async_save_state()
+            await self._async_reclose(self.ledger.set_open_trip(None, None))
+        self.publish()
+
+    def _check_trip_overlap(self, start: datetime, end: datetime, exclude: str | None) -> None:
+        for trip in self.ledger.trips():
+            if trip.id != exclude and trip.start < end and trip.end > start:
+                raise _error(
+                    "trip_overlap",
+                    start=dt_util.as_local(trip.start).strftime("%d.%m. %H:%M"),
+                    end=dt_util.as_local(trip.end).strftime("%d.%m. %H:%M"),
+                )
+        current = self.open_trip
+        if current is not None and current.id != exclude and end > current.start:
+            raise _error(
+                "trip_overlap",
+                start=dt_util.as_local(current.start).strftime("%d.%m. %H:%M"),
+                end="…",
+            )
+
+    def _trip_meals(
+        self, meals: Mapping[Any, str] | None, start: datetime, end: datetime
+    ) -> dict[str, str] | None:
+        """Validated meals per day (ISO date keys) or ``None`` (automatic)."""
+        if meals is None:
+            return None
+        days = set(local_dates(start, end, self.tz))
+        result: dict[str, str] = {}
+        for key, value in meals.items():
+            try:
+                day = key if isinstance(key, date) else date.fromisoformat(str(key))
+            except ValueError as err:
+                raise _error("trip_meals_invalid", day=str(key)) from err
+            if day not in days:
+                raise _error("trip_meals_invalid", day=day.strftime("%d.%m.%Y"))
+            if letters := normalize_meals(value):
+                result[day.isoformat()] = letters
+        return result
+
+    async def async_correct_trip(
+        self,
+        trip_id: str | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        *,
+        overnight: bool | _Unchanged | None = UNCHANGED,
+        meals: Mapping[Any, str] | _Unchanged | None = UNCHANGED,
+        reimbursed: float | _Unchanged | None = UNCHANGED,
+        note: str | _Unchanged | None = UNCHANGED,
+        delete: bool = False,
+        source: Source = Source.CORRECTION,
+    ) -> JournalEntry | OpenTrip | None:
+        """Add, correct or delete a business trip; the original stays in the journal.
+
+        For the trip in progress: ``delete`` discards it, an ``end`` ends it
+        (with the other values), only a ``start`` moves its departure.
+        """
+        current = self.open_trip
+        if trip_id and current is not None and trip_id == current.id:
+            if delete:
+                await self.async_discard_trip()
+                return None
+            if end is None:
+                if start is None:
+                    raise _error("trip_end_required")
+                return await self._async_move_open_trip(current, start)
+            async with self._lock:
+                start = self._validate_time(start or current.start)
+                end = self._validate_time(end)
+                if end <= start:
+                    raise _error("trip_end_before_start")
+                self._check_trip_overlap(start, end, current.id)
+                fields: dict[str, Any] = {"start": start, "note": None}
+                for key, value in (
+                    ("overnight", overnight),
+                    ("meals", meals),
+                    ("reimbursed", reimbursed),
+                    ("note", note),
+                ):
+                    if not isinstance(value, _Unchanged):
+                        fields[key] = value
+                if "meals" in fields:
+                    fields["meals"] = self._trip_meals(fields["meals"], start, end)
+                entry = await self._async_close_trip(current, end, fields)
+            self.publish()
+            return entry
+
+        async with self._lock:
+            original: TripEntry | None = None
+            if trip_id:
+                found = self.ledger.get(trip_id)
+                if not isinstance(found, TripEntry) or not self.ledger.is_effective(trip_id):
+                    raise _error("unknown_trip", trip_id=trip_id)
+                original = found
+            if delete:
+                if original is None:
+                    raise _error("trip_id_required")
+                void = VoidEntry(day=original.day, target=original.id, source=source)
+                await self.async_append([void])
+                result: JournalEntry = void
+            else:
+                start = start or (original.start if original else None)
+                end = end or (original.end if original else None)
+                if start is None or end is None:
+                    raise _error("trip_start_end_required")
+                start, end = floor_minute(start), self._validate_time(end)
+                if end <= start:
+                    raise _error("trip_end_before_start")
+                self._check_trip_overlap(start, end, original.id if original else None)
+
+                def pick(value: Any, attr: str) -> Any:
+                    if not isinstance(value, _Unchanged):
+                        return value
+                    return getattr(original, attr) if original else None
+
+                entry = TripEntry(
+                    day=dt_util.as_local(start).date(),
+                    start=start,
+                    end=end,
+                    overnight=pick(overnight, "overnight"),
+                    meals=None,
+                    reimbursed=pick(reimbursed, "reimbursed"),
+                    supersedes=original.id if original else None,
+                    note=pick(note, "note"),
+                    source=source,
+                )
+                new_meals = pick(meals, "meals")
+                if isinstance(meals, _Unchanged) and new_meals is not None:
+                    # kept meals: drop days outside the changed dates
+                    days = {d.isoformat() for d in local_dates(start, end, self.tz)}
+                    new_meals = {k: v for k, v in new_meals.items() if k in days}
+                entry.meals = self._trip_meals(new_meals, start, end)
+                await self.async_append([entry])
+                result = entry
+        self.publish()
+        return result
+
+    async def _async_move_open_trip(self, current: OpenTrip, start: datetime) -> OpenTrip:
+        async with self._lock:
+            start = self._validate_time(start)
+            self._check_trip_overlap(start, self._now(), current.id)
+            current.start = start
+            self.storage.state["open_trip"] = current.to_dict()
+            await self.storage.async_save_state()
+            await self._async_reclose(self.ledger.set_open_trip(current.id, start))
+        self.publish()
+        return current
+
+    def trip_result(self, trip: TripEntry) -> TripResult:
+        """Meal allowances of a trip with the current options."""
+        settings = self.settings
+        meals = (
+            None
+            if trip.meals is None
+            else {date.fromisoformat(k): v for k, v in trip.meals.items()}
+        )
+        return evaluate_trip(
+            trip.start,
+            trip.end,
+            self.tz,
+            settings.tax_parameters,
+            overnight=trip.overnight,
+            meals=meals,
+            breakfast_default=settings.trip_breakfast_default,
+            reimbursed=trip.reimbursed,
+            reimbursement=settings.trip_reimbursement,
+        )
+
+    def travel_snapshot(self, year: int, until: date | None = None) -> TravelYear:
+        """Business trips of ``year`` (days up to ``until``)."""
+        results = [
+            self.trip_result(trip)
+            for trip in self.ledger.trips()
+            if dt_util.as_local(trip.start).year <= year <= dt_util.as_local(trip.end).year
+        ]
+        return travel_year(year, results, until)
+
+    # ------------------------------------------------------------------
     # Import and odometer
     # ------------------------------------------------------------------
     async def async_import_entries(self, entries: list[JournalEntry]) -> None:
@@ -962,7 +1217,13 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             ),
             params,
         )
-        return TaxSnapshot(year=year, counts=counts, params=params, result=result)
+        return TaxSnapshot(
+            year=year,
+            counts=counts,
+            params=params,
+            result=result,
+            travel=self.travel_snapshot(year, today),
+        )
 
     def _target_reached(
         self,
@@ -1031,6 +1292,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             target_break_minutes=break_included,
             open_suggestions=len(self.open_suggestions()),
             forgotten=forgotten,
+            open_trip=self.open_trip,
             tax_current=self.tax_snapshot(today.year, open_session, now),
             tax_previous=self.tax_snapshot(today.year - 1, open_session, now),
         )

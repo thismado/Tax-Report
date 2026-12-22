@@ -8,7 +8,7 @@
  * Renamed entity ids, other names, areas or languages keep working.
  */
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 const DOMAIN = "arbeitszeit_steuer";
 const LOCATIONS = ["homeoffice", "office", "business_trip"];
 const DAY_TYPES = ["homeoffice", "office", "business_trip", "vacation", "sick", "free"];
@@ -148,6 +148,39 @@ const STRINGS = {
     year_invalid: "Bitte ein Jahr zwischen 2020 und 2100 eingeben.",
     no_change: "Keine Änderung.",
     not_loaded: "Arbeitszeit & Steuer ist nicht geladen.",
+    trip: "Dienstreise",
+    trip_running: "unterwegs seit {start}",
+    one_day: "eintägig",
+    multi_day: "mehrtägig",
+    add_trip: "Dienstreise nachtragen",
+    trip_departure: "Abfahrt",
+    trip_return: "Rückkehr",
+    trip_return_open: "Rückkehr (leer = läuft weiter)",
+    overnight: "Übernachtung",
+    overnight_auto: "Automatisch",
+    overnight_no: "Nein (über Nacht ohne Übernachtung)",
+    meals: "Gestellte Mahlzeiten",
+    meal_f: "Frühstück",
+    meal_m: "Mittag",
+    meal_a: "Abend",
+    reimbursed: "Erstattet (€)",
+    reimbursed_auto: "laut Einstellung",
+    note: "Notiz (z. B. Ziel)",
+    trip_this_day: "An diesem Tag: {text}",
+    trip_no_allowance: "keine Pauschale",
+    trip_total: "Reise: {net} nach Kürzung, erstattet {reimbursed}, absetzbar {deductible}",
+    confirm_remove_trip: "Dienstreise {range} entfernen? Das Original bleibt im Protokoll.",
+    confirm_discard_trip: "Laufende Dienstreise seit {start} verwerfen?",
+    trip_hint:
+      "Abwesenheit von zu Hause für die Verpflegungspauschalen; die Arbeitszeit steht in den Sitzungen.",
+    travel: "Dienstreisen",
+    business_trips: "Reisen",
+    trips_split: "{single} eintägig · {multi} mehrtägig",
+    meal_allowance: "Verpflegungspauschalen",
+    meal_cut: "Kürzung für Mahlzeiten",
+    meal_reimbursed: "vom Arbeitgeber erstattet",
+    meal_deductible: "absetzbar",
+    trip_open_since: "Laufende Reise seit {start}",
   },
   en: {
     title: "Working time",
@@ -269,6 +302,39 @@ const STRINGS = {
     year_invalid: "Please enter a year between 2020 and 2100.",
     no_change: "No change.",
     not_loaded: "Arbeitszeit & Steuer is not loaded.",
+    trip: "Business trip",
+    trip_running: "away since {start}",
+    one_day: "one-day",
+    multi_day: "multi-day",
+    add_trip: "Add business trip",
+    trip_departure: "Departure",
+    trip_return: "Return",
+    trip_return_open: "Return (empty = still away)",
+    overnight: "Overnight stay",
+    overnight_auto: "Automatic",
+    overnight_no: "No (overnight without a stay)",
+    meals: "Provided meals",
+    meal_f: "Breakfast",
+    meal_m: "Lunch",
+    meal_a: "Dinner",
+    reimbursed: "Reimbursed (€)",
+    reimbursed_auto: "as set",
+    note: "Note (e.g. destination)",
+    trip_this_day: "On this day: {text}",
+    trip_no_allowance: "no allowance",
+    trip_total: "Trip: {net} after cuts, reimbursed {reimbursed}, deductible {deductible}",
+    confirm_remove_trip: "Remove the business trip {range}? The original stays in the journal.",
+    confirm_discard_trip: "Discard the running business trip since {start}?",
+    trip_hint:
+      "Time away from home for the meal allowances; the working time is in the sessions.",
+    travel: "Business trips",
+    business_trips: "Trips",
+    trips_split: "{single} one-day · {multi} multi-day",
+    meal_allowance: "Meal allowances",
+    meal_cut: "Cut for meals",
+    meal_reimbursed: "reimbursed by the employer",
+    meal_deductible: "deductible",
+    trip_open_since: "Running trip since {start}",
   },
 };
 
@@ -340,6 +406,18 @@ function fmtClock(hass, iso) {
 function localClock(iso) {
   return iso ? iso.slice(11, 16) : "";
 }
+
+/** "02.03. 07:00" of a local ISO string from the backend. */
+function localDayClock(iso) {
+  return iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}. ${iso.slice(11, 16)}` : "";
+}
+
+/** "YYYY-MM-DDTHH:MM" for an input of type datetime-local. */
+function localInput(iso) {
+  return iso ? iso.slice(0, 16) : "";
+}
+
+const MEALS = ["f", "m", "a"];
 
 function fmtNumber(hass, value, digits = 1, sign = false) {
   const number = Number(value);
@@ -524,6 +602,7 @@ const BASE_STYLE = `
     gap: 8px; margin: 8px 0; padding: 8px; border-radius: 8px;
     background: var(--secondary-background-color); }
   .form .wide { grid-column: 1 / -1; }
+  .form .datetime { grid-column: span 2; }
   .form .buttons { grid-column: 1 / -1; margin-top: 0; }
 `;
 
@@ -1156,6 +1235,13 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         .sums { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
         .ok { color: var(--success-color, #43a047); margin-top: 8px; }
         ul.files { margin: 4px 0 0; padding-left: 18px; }
+        .row.trip { align-items: flex-start; }
+        .mealrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+          padding: 4px 0; font-size: 0.9em; }
+        .mealrow > span { min-width: 120px; }
+        .form .label { font-size: 0.85em; color: var(--secondary-text-color); }
+        label.check { flex-direction: row; align-items: center; gap: 4px; font-size: 0.9em;
+          color: var(--primary-text-color); }
       </style>
       <ha-card>
         <div class="header"><ha-icon icon="mdi:calendar-edit"></ha-icon>
@@ -1217,6 +1303,107 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
     </div>`;
   }
 
+  _tripRange(trip) {
+    return trip.open
+      ? this.t("trip_running", { start: localDayClock(trip.start) })
+      : `${localDayClock(trip.start)} – ${localDayClock(trip.end)}`;
+  }
+
+  _renderTrip() {
+    const trip = this._day.trip;
+    if (!trip) return "";
+    const kind = trip.open ? "" : ` · ${this.t(trip.multi_day ? "multi_day" : "one_day")}`;
+    const note = trip.note ? ` · ${esc(trip.note)}` : "";
+    let details = "";
+    if (!trip.open) {
+      const day = trip.days.find((d) => d.date === this._day.date);
+      let text = this.t("trip_no_allowance");
+      if (day && day.allowance > 0) {
+        const meals = day.meals
+          ? ` (${[...day.meals].map((m) => this.t(`meal_${m}`)).join(", ")})`
+          : "";
+        text =
+          day.cut > 0
+            ? `${fmtEuro(this._hass, day.allowance)} − ${fmtEuro(this._hass, day.cut)}${meals} = ${fmtEuro(this._hass, day.net)}`
+            : fmtEuro(this._hass, day.allowance);
+      }
+      details = `<div class="muted">${esc(this.t("trip_this_day", { text }))}</div>
+        <div class="muted">${esc(
+          this.t("trip_total", {
+            net: fmtEuro(this._hass, trip.net),
+            reimbursed: fmtEuro(this._hass, trip.reimbursed_total),
+            deductible: fmtEuro(this._hass, trip.deductible),
+          })
+        )}</div>`;
+    }
+    const form = this._form && this._form.id === trip.id ? this._renderTripForm(trip) : "";
+    return `<div class="row trip" data-trip-row>
+        <ha-icon icon="mdi:bag-suitcase-outline"></ha-icon>
+        <div class="grow"><span class="value">${esc(this._tripRange(trip))}</span> ${esc(
+          this.t("trip")
+        )}<span class="muted">${esc(kind)}${note}</span>${details}</div>
+        <button class="icon" title="${esc(this.t("edit"))}" data-trip-edit="${esc(trip.id)}">
+          <ha-icon icon="mdi:pencil"></ha-icon></button>
+        <button class="icon" title="${esc(trip.open ? this.t("discard") : this.t("remove"))}"
+          data-trip-remove="${esc(trip.id)}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>
+      </div>${form}`;
+  }
+
+  _renderTripForm(trip) {
+    const form = this._form;
+    if (form.kind === "trip_remove") {
+      const text = trip.open
+        ? this.t("confirm_discard_trip", { start: localDayClock(trip.start) })
+        : this.t("confirm_remove_trip", { range: this._tripRange(trip) });
+      return `<div class="form" data-form>
+        <div class="wide">${esc(text)}</div>
+        ${this._formButtons(trip.open ? this.t("discard") : this.t("remove"), true)}</div>`;
+    }
+    const isNew = !trip.id;
+    const open = trip.open;
+    const overnight = trip.overnight === true ? "ja" : trip.overnight === false ? "nein" : "";
+    const option = (value, label) =>
+      `<option value="${value}" ${value === overnight ? "selected" : ""}>${esc(label)}</option>`;
+    let meals = "";
+    if (!isNew && !open) {
+      const rows = trip.days
+        .map((day) => {
+          const boxes = MEALS.map(
+            (meal) => `<label class="check"><input type="checkbox" data-meal="${day.date}:${meal}"
+              ${day.meals.includes(meal) ? "checked" : ""}>${esc(this.t(`meal_${meal}`))}</label>`
+          ).join("");
+          return `<div class="mealrow"><span>${esc(fmtDate(this._hass, day.date))}</span>${boxes}</div>`;
+        })
+        .join("");
+      meals = `<div class="wide"><div class="label">${esc(this.t("meals"))}</div>${rows}</div>`;
+    }
+    const reimbursed =
+      trip.reimbursed === null || trip.reimbursed === undefined ? "" : String(trip.reimbursed);
+    return `<div class="form" data-form>
+      <div class="wide muted">${esc(this.t("trip_hint"))}</div>
+      <label class="datetime">${esc(this.t("trip_departure"))}<input type="datetime-local" name="abfahrt"
+        value="${esc(localInput(trip.start))}"></label>
+      <label class="datetime">${esc(open ? this.t("trip_return_open") : this.t("trip_return"))}<input
+        type="datetime-local" name="rueckkehr" value="${esc(localInput(trip.end))}"></label>
+      ${
+        open
+          ? ""
+          : `<label>${esc(this.t("overnight"))}<select name="uebernachtung">
+        ${option("", this.t("overnight_auto"))}${option("ja", this.t("yes"))}${option(
+          "nein",
+          this.t("overnight_no")
+        )}</select></label>
+      <label>${esc(this.t("reimbursed"))}<input type="number" min="0" step="0.01"
+        name="erstattet" value="${esc(reimbursed)}" placeholder="${esc(
+          this.t("reimbursed_auto")
+        )}"></label>`
+      }
+      ${meals}
+      <label class="wide">${esc(this.t("note"))}<input type="text" name="notiz"
+        value="${esc(trip.note || "")}"></label>
+      ${this._formButtons(this.t("save"))}</div>`;
+  }
+
   _renderSessions() {
     const day = this._day;
     const rows = [];
@@ -1254,6 +1441,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       }
     }
     if (!rows.length) rows.push(`<div class="muted">${esc(this.t("no_entries"))}</div>`);
+    const trip = this._renderTrip();
 
     let addForm = "";
     if (this._form?.kind === "add") {
@@ -1265,6 +1453,16 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         )}</select></label>
         <label class="wide">${esc(this.t("reason"))}<input type="text" name="begruendung"></label>
         ${this._formButtons(this.t("save"))}</div>`;
+    } else if (this._form?.kind === "trip_add") {
+      addForm = this._renderTripForm({
+        id: null,
+        open: false,
+        start: `${day.date}T07:00`,
+        end: `${day.date}T18:00`,
+        overnight: null,
+        reimbursed: null,
+        note: "",
+      });
     } else if (this._form?.kind === "add_break") {
       addForm = `<div class="form" data-form>
         <label>${esc(this.t("start"))}<input type="time" name="start"></label>
@@ -1282,12 +1480,18 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       <span>${esc(this.t(day.day_type))}${day.holiday ? ` · ${esc(day.holiday)}` : ""}</span>
     </div>`;
 
-    return `${rows.join("")}${sums}
+    const addTrip = day.trip
+      ? ""
+      : `<button data-add-trip><ha-icon icon="mdi:bag-suitcase-outline"></ha-icon>${esc(
+          this.t("add_trip")
+        )}</button>`;
+    return `${trip}${rows.join("")}${sums}
       <div class="buttons">
         <button data-add><ha-icon icon="mdi:plus"></ha-icon>${esc(this.t("add_session"))}</button>
         <button data-add-break><ha-icon icon="mdi:coffee-outline"></ha-icon>${esc(
           this.t("add_break")
         )}</button>
+        ${addTrip}
       </div>${addForm}`;
   }
 
@@ -1367,6 +1571,13 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
     );
     on("[data-add]", () => this._openForm({ kind: "add" }));
     on("[data-add-break]", () => this._openForm({ kind: "add_break" }));
+    on("[data-add-trip]", () => this._openForm({ kind: "trip_add" }));
+    on("[data-trip-edit]", (node) =>
+      this._openForm({ kind: "trip_edit", id: node.dataset.tripEdit })
+    );
+    on("[data-trip-remove]", (node) =>
+      this._openForm({ kind: "trip_remove", id: node.dataset.tripRemove })
+    );
     on("[data-close]", () => this._openForm(null));
     on("[data-submit]", () => this._submit());
     on("[data-save-day-type]", () => this._saveDayType());
@@ -1441,6 +1652,14 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
           true
         );
         break;
+      case "trip_add":
+      case "trip_edit":
+        ok = await this._submitTrip(form);
+        if (ok === null) return;
+        break;
+      case "trip_remove":
+        ok = await this._run("correct_trip", { reise_id: form.id, loeschen: true }, true);
+        break;
       case "add_break": {
         const data = { datum: date, ...reason };
         if (values.dauer) data.dauer = Number(values.dauer);
@@ -1458,6 +1677,49 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       await this._load();
     }
     this._render();
+  }
+
+  /** Only the changed fields of the trip; ``null`` if nothing changed. */
+  async _submitTrip(form) {
+    const values = {};
+    this.shadowRoot.querySelectorAll("[data-form] [name]").forEach((node) => {
+      values[node.name] = node.value?.trim() ?? "";
+    });
+    const trip = form.kind === "trip_edit" ? this._day.trip : null;
+    const data = trip ? { reise_id: trip.id } : {};
+    const changed = (name, old) => values[name] !== undefined && values[name] !== (old ?? "");
+    if (!trip || changed("abfahrt", localInput(trip.start))) data.abfahrt = values.abfahrt;
+    if (values.rueckkehr && (!trip || changed("rueckkehr", localInput(trip.end)))) {
+      data.rueckkehr = values.rueckkehr;
+    }
+    if (values.uebernachtung !== undefined) {
+      const old = trip?.overnight === true ? "ja" : trip?.overnight === false ? "nein" : "";
+      if (values.uebernachtung !== old) data.uebernachtung = values.uebernachtung || "automatisch";
+    }
+    if (values.erstattet !== undefined) {
+      const old = trip?.reimbursed ?? null;
+      if (values.erstattet === "" && old !== null) data.erstattet = "automatisch";
+      else if (values.erstattet !== "" && Number(values.erstattet) !== old) {
+        data.erstattet = Number(values.erstattet);
+      }
+    }
+    if (changed("notiz", trip?.note)) data.notiz = values.notiz;
+    if (trip && !trip.open) {
+      const meals = {};
+      trip.days.forEach((day) => (meals[day.date] = ""));
+      this.shadowRoot.querySelectorAll("[data-meal]").forEach((node) => {
+        const [day, meal] = node.dataset.meal.split(":");
+        if (node.checked) meals[day] += meal;
+      });
+      if (trip.days.some((day) => meals[day.date] !== day.meals)) data.mahlzeiten = meals;
+    }
+    if (trip && Object.keys(data).length === 1) {
+      this._form = null;
+      this._message = esc(this.t("no_change"));
+      this._render();
+      return null;
+    }
+    return this._run("correct_trip", data, true);
   }
 
   async _saveDayType() {
@@ -1505,6 +1767,8 @@ const TAX_AMOUNT_KEYS = [
   "difference",
 ];
 
+const TAX_TRAVEL_KEYS = ["business_trips", "meal_allowance"];
+
 class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
   static getStubConfig() {
     return { year: "current" };
@@ -1524,6 +1788,7 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
       "remaining_trips",
       ...TAX_DAY_KEYS,
       ...TAX_AMOUNT_KEYS,
+      ...TAX_TRAVEL_KEYS,
     ].map((key) => this._prefix + key);
   }
 
@@ -1577,6 +1842,8 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
       return html;
     }).join("");
 
+    const travel = this._renderTravel(row, key);
+
     this.shadowRoot.innerHTML = `
       <style>${BASE_STYLE}
         .gauge { margin: 4px 0 16px; cursor: pointer; }
@@ -1588,6 +1855,7 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
         .bar .mark { position: absolute; top: 0; bottom: 0; width: 2px;
           background: var(--warning-color, #ffa600); opacity: 0.6; }
         h3 { font-size: 1em; font-weight: 500; margin: 12px 0 4px; }
+        .row.sub { padding: 2px 0 2px 16px; border-bottom: none; }
         .disclaimer { margin-top: 12px; font-size: 0.8em; }
       </style>
       <ha-card>
@@ -1608,11 +1876,43 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
         </div>
         <h3>${esc(this.t("days"))}</h3>${days}
         <h3>${esc(this.t("amounts"))}</h3>${amounts}
+        ${travel}
         <div class="disclaimer muted">${esc(this.t("disclaimer"))}</div>
       </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-info]").forEach((node) =>
       node.addEventListener("click", () => this._moreInfo(node.dataset.info))
     );
+  }
+
+  _renderTravel(row, key) {
+    const trips = this.stateOf(key("business_trips"));
+    const meals = this.stateOf(key("meal_allowance"));
+    if (!trips || !meals) return "";
+    const ta = trips.attributes || {};
+    const ma = meals.attributes || {};
+    const euro = (value) => esc(fmtEuro(this._hass, value));
+    const sub = (name, label, value) => `<div class="row clickable sub" data-info="${esc(
+      key(name)
+    )}"><div class="grow muted">${esc(label)}</div><div class="value muted">${value}</div></div>`;
+    let html = `<h3>${esc(this.t("travel"))}</h3>`;
+    html += row(
+      "business_trips",
+      `${esc(trips.state)} <span class="muted">(${esc(
+        this.t("trips_split", { single: ta.eintaegig ?? 0, multi: ta.mehrtaegig ?? 0 })
+      )})</span>`
+    );
+    html += row("meal_allowance", euro(meals.state));
+    if (Number(ma.kuerzungen) > 0) {
+      html += sub("meal_allowance", this.t("meal_cut"), `−${euro(ma.kuerzungen)}`);
+    }
+    html += sub("meal_allowance", this.t("meal_reimbursed"), euro(ma.erstattet));
+    html += sub("meal_allowance", this.t("meal_deductible"), euro(ma.absetzbar));
+    if (ta.laufende_reise_seit) {
+      const since = fmtClock(this._hass, ta.laufende_reise_seit);
+      const date = fmtDate(this._hass, String(ta.laufende_reise_seit).slice(0, 10));
+      html += `<div class="muted">${esc(this.t("trip_open_since", { start: `${date} ${since}` }))}</div>`;
+    }
+    return html;
   }
 }
 

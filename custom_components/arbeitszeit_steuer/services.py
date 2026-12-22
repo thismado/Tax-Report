@@ -31,6 +31,7 @@ from .dashboard import (
 )
 from .export import async_export
 from .logic.time_input import parse_time_input
+from .models import OpenTrip, TripEntry
 
 SERVICE_START = "start"
 SERVICE_STOP = "stop"
@@ -43,6 +44,7 @@ SERVICE_IMPORT = "import_csv"
 SERVICE_CREATE_DASHBOARD = "create_dashboard"
 SERVICE_STATUS = "status"
 SERVICE_CREATE_SCRIPTS = "create_scripts"
+SERVICE_CORRECT_TRIP = "correct_trip"
 
 ATTR_LOCATION = "ort"
 ATTR_TIME = "zeitpunkt"
@@ -67,12 +69,20 @@ ATTR_TITLE = "titel"
 ATTR_CONFIG_ONLY = "nur_konfiguration"
 ATTR_FEEDBACK = "rueckmeldung"
 ATTR_NOTIFY = "benachrichtigen"
+ATTR_TRIP_ID = "reise_id"
+ATTR_DEPARTURE = "abfahrt"
+ATTR_RETURN = "rueckkehr"
+ATTR_OVERNIGHT = "uebernachtung"
+ATTR_MEALS = "mahlzeiten"
+ATTR_REIMBURSED = "erstattet"
+ATTR_NOTE = "notiz"
 
 DAY_TYPE_AUTO = "automatisch"
 DAY_TYPE_AUTO_ALIASES = {DAY_TYPE_AUTO, "automatic"}
 CAR_YES = "ja"
 CAR_NO = "nein"
 CAR_AUTO = "automatisch"
+AUTO_ALIASES = {"automatisch", "automatic", "auto"}
 
 
 def _local_datetime(value: Any) -> datetime:
@@ -100,6 +110,56 @@ def _time(value: Any) -> time:
     if (clock := parse_time_input(str(value))) is not None:
         return clock
     return cv.time(value)
+
+
+def _meals(value: Any) -> dict[str, str] | None:
+    """Provided meals per day: a mapping or "2026-12-16=f, 2026-12-17=fma".
+
+    "automatisch" means the default (breakfast after a night), an empty
+    value no meals at all.
+    """
+    if value is None:
+        return {}
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lower() in AUTO_ALIASES:
+            return None
+        pairs: dict[str, str] = {}
+        for part in filter(None, (p.strip() for p in text.replace(";", ",").split(","))):
+            key, sep, letters = part.replace(":", "=").partition("=")
+            if not sep:
+                raise vol.Invalid("invalid meals, use YYYY-MM-DD=fma")
+            pairs[key.strip()] = letters.strip()
+        value = pairs
+    if not isinstance(value, dict):
+        raise vol.Invalid("invalid meals, use YYYY-MM-DD=fma")
+    result: dict[str, str] = {}
+    for key, letters in value.items():
+        try:
+            day = key if isinstance(key, date) else date.fromisoformat(str(key).strip())
+        except ValueError as err:
+            raise vol.Invalid(f"invalid date {key!r}") from err
+        text = str(letters or "").lower()
+        if any(ch not in "fma ," for ch in text):
+            raise vol.Invalid(f"invalid meals {letters!r}, use f, m, a")
+        result[day.isoformat()] = text
+    return result
+
+
+def _yes_no(value: Any) -> bool:
+    """Boolean that also accepts the German "ja"/"nein"."""
+    if isinstance(value, str) and value.strip().lower() in (CAR_YES, CAR_NO):
+        return value.strip().lower() == CAR_YES
+    return cv.boolean(value)
+
+
+def _auto_or(validator: Callable[[Any], Any]) -> Callable[[Any], Any]:
+    def _validate(value: Any) -> Any:
+        if isinstance(value, str) and value.strip().lower() in AUTO_ALIASES:
+            return None
+        return validator(value)
+
+    return _validate
 
 
 LOCATIONS = [loc.value for loc in Location]
@@ -144,6 +204,22 @@ ADD_BREAK_SCHEMA = vol.Schema(
         vol.Optional(ATTR_DURATION): vol.All(vol.Coerce(int), vol.Range(min=1, max=600)),
         vol.Optional(ATTR_REASON): cv.string,
         vol.Optional(ATTR_BREAK_ID): cv.string,
+        vol.Optional(ATTR_DELETE, default=False): cv.boolean,
+    }
+)
+
+
+CORRECT_TRIP_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_TRIP_ID): cv.string,
+        vol.Optional(ATTR_DEPARTURE): _local_datetime,
+        vol.Optional(ATTR_RETURN): _local_datetime,
+        vol.Optional(ATTR_OVERNIGHT): _auto_or(_yes_no),
+        vol.Optional(ATTR_MEALS): _meals,
+        vol.Optional(ATTR_REIMBURSED): _auto_or(
+            vol.All(vol.Coerce(float), vol.Range(min=0, max=100000))
+        ),
+        vol.Optional(ATTR_NOTE): vol.Any(None, cv.string),
         vol.Optional(ATTR_DELETE, default=False): cv.boolean,
     }
 )
@@ -213,6 +289,34 @@ async def _correct_session(call: ServiceCall) -> ServiceResponse:
         call.data[ATTR_DELETE],
     )
     return {"eintraege": [e.id for e in entries]}
+
+
+async def _correct_trip(call: ServiceCall) -> ServiceResponse:
+    coordinator = get_coordinator(call.hass)
+    data = call.data
+    kwargs: dict[str, Any] = {}
+    for attr, key in (
+        (ATTR_OVERNIGHT, "overnight"),
+        (ATTR_MEALS, "meals"),
+        (ATTR_REIMBURSED, "reimbursed"),
+        (ATTR_NOTE, "note"),
+    ):
+        if attr in data:
+            kwargs[key] = data[attr]
+    if "note" in kwargs and not kwargs["note"]:
+        kwargs["note"] = None
+    result = await coordinator.async_correct_trip(
+        data.get(ATTR_TRIP_ID),
+        data.get(ATTR_DEPARTURE),
+        data.get(ATTR_RETURN),
+        delete=data[ATTR_DELETE],
+        **kwargs,
+    )
+    if isinstance(result, TripEntry):
+        return {ATTR_TRIP_ID: result.id, "eintrag": result.id}
+    if isinstance(result, OpenTrip):
+        return {ATTR_TRIP_ID: result.id, ATTR_DEPARTURE: result.start.isoformat()}
+    return {"eintrag": result.id if result is not None else None}
 
 
 async def _add_break(call: ServiceCall) -> ServiceResponse:
@@ -365,6 +469,7 @@ _SERVICES: dict[
         CREATE_SCRIPTS_SCHEMA,
         SupportsResponse.OPTIONAL,
     ),
+    SERVICE_CORRECT_TRIP: (_correct_trip, CORRECT_TRIP_SCHEMA, SupportsResponse.OPTIONAL),
 }
 
 
