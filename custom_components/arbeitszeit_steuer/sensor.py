@@ -284,6 +284,7 @@ class TaxSensorDescription(SensorEntityDescription):
     value_fn: Callable[[TaxSnapshot], Any]
     attr_fn: Callable[[TaxSnapshot], dict[str, Any]] | None = None
     open_trip_attr: bool = False  # current year: departure of the trip in progress
+    sites_attr: bool = False  # current year: running three-month periods
 
 
 _EUR = {
@@ -329,8 +330,10 @@ TAX_SENSORS: tuple[TaxSensorDescription, ...] = (
             "mehrtaegig": t.travel.multi_day_trips,
             "tage_teilpauschale": t.travel.days_partial,
             "tage_vollpauschale": t.travel.days_full,
+            "tage_dreimonatsfrist_abgelaufen": t.travel.days_expired,
         },
         open_trip_attr=True,
+        sites_attr=True,
     ),
     TaxSensorDescription(
         key="meal_allowance",
@@ -438,7 +441,24 @@ class TaxSensor(ArbeitszeitEntity, SensorEntity):
         if self.entity_description.open_trip_attr and self._device == DEVICE_TAX_CURRENT:
             trip = self.coordinator.data.open_trip
             attributes["laufende_reise_seit"] = trip.start.isoformat() if trip else None
+        if self.entity_description.sites_attr and self._device == DEVICE_TAX_CURRENT:
+            attributes["dreimonatsfristen"] = self._sites()
         return attributes
+
+    def _sites(self) -> list[dict[str, Any]]:
+        """Running three-month periods per place."""
+        today = self.coordinator.data.now.date()
+        return [
+            {
+                "ort": p.place,
+                "beginn": p.start.isoformat() if p.start else None,
+                "ende": p.end.isoformat() if p.end else None,
+                "abgelaufen": p.expired(today),
+                "letzter_tag_vor_ort": p.last.isoformat(),
+                "neubeginn_ab": p.restart.isoformat(),
+            }
+            for p in self.coordinator.data.sites
+        ]
 
 
 async def async_setup_entry(

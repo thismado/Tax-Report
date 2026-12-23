@@ -150,6 +150,8 @@ CONF_TRIP_POSITION_SOURCE: Final = "trip_position_source"
 
 CONF_CAR_TRACKER: Final = "car_tracker"
 CONF_ODOMETER_SENSOR: Final = "odometer_sensor"
+# address of the parked car ("Strasse 1, 20095 Hamburg, Deutschland")
+CONF_CAR_ADDRESS_SENSOR: Final = "car_address_sensor"
 CONF_LIST_PRICE: Final = "list_price"
 CONF_EV_FACTOR: Final = "ev_factor"
 # Business trips: tax-free reimbursement by the employer ("full"/"none") and

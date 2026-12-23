@@ -278,6 +278,10 @@ class TripEntry(JournalEntry):
     ``day`` is the day of departure. ``None`` values mean automatic:
     ``overnight`` from the dates, ``meals`` and ``reimbursed`` from the options.
     ``meals`` maps ISO dates to the provided meals ("f", "m", "a").
+    ``places`` maps ISO dates to the place of work (town, with an optional
+    addition by the user), ``streets`` to the street there; days without a
+    known place are missing. ``unlimited`` exempts the trip from the
+    three-month limit.
     """
 
     KIND: ClassVar[str] = "trip"
@@ -287,6 +291,9 @@ class TripEntry(JournalEntry):
     overnight: bool | None = None
     meals: dict[str, str] | None = None
     reimbursed: float | None = None
+    places: dict[str, str] | None = None
+    streets: dict[str, str] | None = None
+    unlimited: bool = False
     supersedes: str | None = None
 
     _DATETIME_FIELDS = frozenset({"created", "start", "end"})
@@ -339,11 +346,18 @@ class OpenSession(_Serializable):
 
 @dataclass(kw_only=True)
 class OpenTrip(_Serializable):
-    """The business trip in progress (written as ``TripEntry`` on return)."""
+    """The business trip in progress (written as ``TripEntry`` on return).
+
+    ``stops`` are the addresses of the company car in the order they were
+    reached (``[ISO time, address]``, empty while driving), ``places`` the
+    places entered by the user per ISO date (empty: no place).
+    """
 
     id: str = field(default_factory=new_id)
     start: datetime
     source: Source
+    stops: list[list[str]] = field(default_factory=list)
+    places: dict[str, str] = field(default_factory=dict)
 
     _DATETIME_FIELDS = frozenset({"start"})
     _ENUM_FIELDS: ClassVar[dict[str, type[StrEnum]]] = {"source": Source}

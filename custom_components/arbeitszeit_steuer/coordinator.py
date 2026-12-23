@@ -29,6 +29,15 @@ from .const import (
 )
 from .ledger import DaySummary, Ledger, YearCounts, target_for_day
 from .logic.breaks import BreakRule, work_needed_for_target
+from .logic.sites import (
+    SiteDay,
+    SitePeriod,
+    expired_days,
+    longest_stay,
+    place_key,
+    site_periods,
+    town_key,
+)
 from .logic.split import combine_local, floor_minute, minutes_between, split_at_midnight
 from .logic.tax import TaxInput, TaxResult, compute_tax
 from .logic.travel import (
@@ -68,6 +77,8 @@ type ArbeitszeitConfigEntry = ConfigEntry[ArbeitszeitCoordinator]
 MAX_FUTURE: Final = timedelta(minutes=60)
 # Catch-up of missed day closings is limited to this many days
 MAX_CATCH_UP_DAYS: Final = 400
+# Places of earlier trips offered in the correction card
+MAX_KNOWN_PLACES: Final = 20
 # Domains that are activated (turn_on) also at the end of a session
 _ACTIVATE_ONLY_DOMAINS: Final = frozenset({"scene", "script"})
 
@@ -121,6 +132,7 @@ class ArbeitszeitData:
     open_suggestions: int
     forgotten: bool
     open_trip: OpenTrip | None
+    sites: tuple[SitePeriod, ...]  # running three-month periods, next end first
     tax_current: TaxSnapshot
     tax_previous: TaxSnapshot
 
@@ -153,6 +165,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self.assistant: Any = None
         # Business trip capture (set up after the assistant)
         self.trips: Any = None
+        # Places of the business trips (set up after the trips)
+        self.places: Any = None
         # Repairs "Tag prüfen" (set up last)
         self.day_checks: Any = None
 
@@ -806,6 +820,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self, current: OpenTrip, end: datetime, fields: dict[str, Any]
     ) -> TripEntry | None:
         """Write the open trip to the journal (lock must be held)."""
+        places, streets = self.open_trip_places(current, end)
         self.storage.state["open_trip"] = None
         await self.storage.async_save_state()
         changed = self.ledger.set_open_trip(None, None)
@@ -814,11 +829,15 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             # no time away: nothing to record
             await self._async_reclose(changed)
             return None
+        edits = fields.pop("places", UNCHANGED)
+        places, streets = self._edit_places(places, streets, edits, start, end)
         entry = TripEntry(
             day=dt_util.as_local(start).date(),
             start=start,
             end=end,
             source=current.source,
+            places=places,
+            streets=streets,
             **fields,
         )
         await self.async_append([entry])
@@ -870,6 +889,45 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 result[day.isoformat()] = letters
         return result
 
+    def _edit_places(
+        self,
+        places: Mapping[str, str] | None,
+        streets: Mapping[str, str] | None,
+        edits: Mapping[Any, str] | str | _Unchanged | None,
+        start: datetime,
+        end: datetime,
+    ) -> tuple[dict[str, str] | None, dict[str, str] | None]:
+        """Places and streets per day of a trip after an edit.
+
+        ``edits`` names the place of single days (others stay), one place for
+        all days, or ``None`` to remove all. The street of a day goes when its
+        town changes. Days outside the trip are dropped.
+        """
+        days = {d.isoformat() for d in local_dates(start, end, self.tz)}
+        new_places = {k: v for k, v in (places or {}).items() if k in days}
+        new_streets = {k: v for k, v in (streets or {}).items() if k in days}
+        if not isinstance(edits, _Unchanged):
+            for day, place in self._place_edits(edits, days).items():
+                if town_key(place) != town_key(new_places.get(day, "")):
+                    new_streets.pop(day, None)
+                new_places[day] = place
+        new_places = {k: new_places[k] for k in sorted(new_places) if new_places[k]}
+        new_streets = {k: new_streets[k] for k in new_places if k in new_streets}
+        return new_places or None, new_streets or None
+
+    @staticmethod
+    def _place_edits(edits: Mapping[Any, str] | str | None, days: set[str]) -> dict[str, str]:
+        """Validated places by ISO date (empty: no place)."""
+        if edits is None or isinstance(edits, str):
+            edits = dict.fromkeys(days, edits or "")
+        result: dict[str, str] = {}
+        for key, value in edits.items():
+            day = key.isoformat() if isinstance(key, date) else str(key)
+            if day not in days:
+                raise _error("trip_place_invalid", day=".".join(reversed(day.split("-"))))
+            result[day] = " ".join(str(value or "").split())
+        return result
+
     async def async_correct_trip(
         self,
         trip_id: str | None = None,
@@ -879,6 +937,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         overnight: bool | _Unchanged | None = UNCHANGED,
         meals: Mapping[Any, str] | _Unchanged | None = UNCHANGED,
         reimbursed: float | _Unchanged | None = UNCHANGED,
+        places: Mapping[Any, str] | str | _Unchanged | None = UNCHANGED,
+        unlimited: bool | _Unchanged = UNCHANGED,
         note: str | _Unchanged | None = UNCHANGED,
         delete: bool = False,
         source: Source = Source.CORRECTION,
@@ -886,7 +946,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         """Add, correct or delete a business trip; the original stays in the journal.
 
         For the trip in progress: ``delete`` discards it, an ``end`` ends it
-        (with the other values), only a ``start`` moves its departure.
+        (with the other values), only a ``start`` moves its departure and
+        ``places`` sets the places of the days so far.
         """
         current = self.open_trip
         if trip_id and current is not None and trip_id == current.id:
@@ -894,9 +955,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 await self.async_discard_trip()
                 return None
             if end is None:
-                if start is None:
+                if start is None and isinstance(places, _Unchanged):
                     raise _error("trip_end_required")
-                return await self._async_move_open_trip(current, start)
+                return await self._async_change_open_trip(current, start, places)
             async with self._lock:
                 start = self._validate_time(start or current.start)
                 end = self._validate_time(end)
@@ -908,12 +969,15 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                     ("overnight", overnight),
                     ("meals", meals),
                     ("reimbursed", reimbursed),
+                    ("places", places),
+                    ("unlimited", unlimited),
                     ("note", note),
                 ):
                     if not isinstance(value, _Unchanged):
                         fields[key] = value
                 if "meals" in fields:
                     fields["meals"] = self._trip_meals(fields["meals"], start, end)
+                self._edit_places(None, None, places, start, end)  # validate before closing
                 entry = await self._async_close_trip(current, end, fields)
             self.publish()
             return entry
@@ -946,6 +1010,13 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                         return value
                     return getattr(original, attr) if original else None
 
+                new_places, new_streets = self._edit_places(
+                    original.places if original else None,
+                    original.streets if original else None,
+                    places,
+                    start,
+                    end,
+                )
                 entry = TripEntry(
                     day=dt_util.as_local(start).date(),
                     start=start,
@@ -953,6 +1024,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                     overnight=pick(overnight, "overnight"),
                     meals=None,
                     reimbursed=pick(reimbursed, "reimbursed"),
+                    places=new_places,
+                    streets=new_streets,
+                    unlimited=bool(pick(unlimited, "unlimited")),
                     supersedes=original.id if original else None,
                     note=pick(note, "note"),
                     source=source,
@@ -968,20 +1042,131 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self.publish()
         return result
 
-    async def _async_move_open_trip(self, current: OpenTrip, start: datetime) -> OpenTrip:
+    async def _async_change_open_trip(
+        self,
+        current: OpenTrip,
+        start: datetime | None,
+        places: Mapping[Any, str] | str | _Unchanged | None,
+    ) -> OpenTrip:
         async with self._lock:
-            start = self._validate_time(start)
-            self._check_trip_overlap(start, self._now(), current.id)
-            current.start = start
+            current = self.open_trip or current
+            now = self._now()
+            if start is not None:
+                start = self._validate_time(start)
+                self._check_trip_overlap(start, now, current.id)
+                current.start = start
+            start = current.start
+            if not isinstance(places, _Unchanged):
+                days = {d.isoformat() for d in local_dates(start, max(start, now), self.tz)}
+                current.places = {**current.places, **self._place_edits(places, days)}
             self.storage.state["open_trip"] = current.to_dict()
             await self.storage.async_save_state()
             await self._async_reclose(self.ledger.set_open_trip(current.id, start))
         self.publish()
         return current
 
-    def trip_result(self, trip: TripEntry) -> TripResult:
-        """Meal allowances of a trip with the current options."""
+    # ------------------------------------------------------------------
+    # Places of the trips and the three-month limit
+    # ------------------------------------------------------------------
+    def open_trip_places(
+        self, trip: OpenTrip, end: datetime | None = None
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        """Places and streets per day of the trip in progress.
+
+        The place entered by the user, else where the company car stood
+        longest during the working time (business trip sessions) of the day.
+        """
+        end = max(trip.start, end or self._now())
+        stops = [(datetime.fromisoformat(at), address) for at, address in trip.stops]
+        # where the trip began is no place of work, even if it is reported again
+        departure = {address for at, address in stops if at <= trip.start}
+        stays = [
+            (at, "" if address in departure else address)
+            for at, address in stops
+            if at > trip.start
+        ]
+        current = self.open_session
+        places: dict[str, str] = {}
+        streets: dict[str, str] = {}
+        for day in local_dates(trip.start, end, self.tz):
+            limit = min(end, self.combine(day + timedelta(days=1), time.min))
+            spans = [
+                (max(s.start, trip.start), min(s.end, limit))
+                for s in self.ledger.sessions(day)
+                if s.location == Location.BUSINESS_TRIP
+            ]
+            if current is not None and current.location == Location.BUSINESS_TRIP:
+                first = max(current.start, trip.start, self.combine(day, time.min))
+                spans.append((first, limit))
+            found = longest_stay(stays, spans)
+            key = day.isoformat()
+            place = trip.places.get(key, found.town if found else None)
+            if place is None:
+                continue
+            places[key] = place
+            if found and found.street and town_key(found.town) == town_key(place):
+                streets[key] = found.street
+        return places, streets
+
+    def _worked(self, day: date) -> bool:
+        """Whether a trip day with a place was a working day there."""
+        return (
+            bool(self.ledger.sessions(day))
+            or (day == self.today() and self.open_session is not None)
+            or self.workday.status(day).is_workday
+        )
+
+    def _site_days(
+        self, places: Mapping[str, str] | None, streets: Mapping[str, str] | None
+    ) -> dict[date, SiteDay]:
+        """Days of a trip with a known place."""
+        result: dict[date, SiteDay] = {}
+        for key, place in (places or {}).items():
+            if place:
+                day = date.fromisoformat(key)
+                street = (streets or {}).get(key)
+                result[day] = SiteDay(day, place, street, self._worked(day))
+        return result
+
+    def site_periods(self) -> list[SitePeriod]:
+        """Three-month periods of all places, from the trips as they are now."""
+        days: list[SiteDay] = []
+        for trip in self.ledger.trips():
+            if not trip.unlimited:
+                days += self._site_days(trip.places, trip.streets).values()
+        if (current := self.open_trip) is not None:
+            days += self._site_days(*self.open_trip_places(current)).values()
+        return site_periods(days)
+
+    def known_places(self) -> list[str]:
+        """Places of the trips so far, the latest first (suggestions in the cards)."""
+        places: dict[str, str] = {}
+        for trip in reversed(self.ledger.trips()):
+            for _day, place in sorted((trip.places or {}).items(), reverse=True):
+                places.setdefault(place_key(place), place)
+        return list(places.values())[:MAX_KNOWN_PLACES]
+
+    def running_periods(self, periods: Iterable[SitePeriod]) -> tuple[SitePeriod, ...]:
+        """Begun periods without an interruption of four weeks until today."""
+        today = self.today()
+        running = [p for p in periods if p.end is not None and today < p.restart]
+        return tuple(sorted(running, key=lambda p: (p.end, p.key)))
+
+    def trip_result(
+        self, trip: TripEntry, periods: Iterable[SitePeriod] | None = None
+    ) -> TripResult:
+        """Meal allowances of a trip with the current options.
+
+        ``periods`` (see ``site_periods``) saves computing them for every trip.
+        """
         settings = self.settings
+        expired: frozenset[date] = frozenset()
+        if trip.places and not trip.unlimited:
+            expired = expired_days(
+                local_dates(trip.start, trip.end, self.tz),
+                self._site_days(trip.places, trip.streets),
+                self.site_periods() if periods is None else periods,
+            )
         meals = (
             None
             if trip.meals is None
@@ -997,12 +1182,20 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             breakfast_default=settings.trip_breakfast_default,
             reimbursed=trip.reimbursed,
             reimbursement=settings.trip_reimbursement,
+            expired=expired,
         )
 
-    def travel_snapshot(self, year: int, until: date | None = None) -> TravelYear:
+    def travel_snapshot(
+        self,
+        year: int,
+        until: date | None = None,
+        periods: Iterable[SitePeriod] | None = None,
+    ) -> TravelYear:
         """Business trips of ``year`` (days up to ``until``)."""
+        if periods is None:
+            periods = self.site_periods()
         results = [
-            self.trip_result(trip)
+            self.trip_result(trip, periods)
             for trip in self.ledger.trips()
             if dt_util.as_local(trip.start).year <= year <= dt_util.as_local(trip.end).year
         ]
@@ -1195,7 +1388,11 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         return sum(self.ledger.summarize(d, settings, open_session, now).net_minutes for d in days)
 
     def tax_snapshot(
-        self, year: int, open_session: OpenSession | None, now: datetime
+        self,
+        year: int,
+        open_session: OpenSession | None,
+        now: datetime,
+        periods: Iterable[SitePeriod] | None = None,
     ) -> TaxSnapshot:
         today = now.date()
         settings = self.settings
@@ -1222,7 +1419,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             counts=counts,
             params=params,
             result=result,
-            travel=self.travel_snapshot(year, today),
+            travel=self.travel_snapshot(year, today, periods),
         )
 
     def _target_reached(
@@ -1276,6 +1473,8 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
                 now.time() >= settings.reminder_time
             )
 
+        periods = self.site_periods()
+
         return ArbeitszeitData(
             now=now,
             today=summary,
@@ -1293,8 +1492,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
             open_suggestions=len(self.open_suggestions()),
             forgotten=forgotten,
             open_trip=self.open_trip,
-            tax_current=self.tax_snapshot(today.year, open_session, now),
-            tax_previous=self.tax_snapshot(today.year - 1, open_session, now),
+            sites=self.running_periods(periods),
+            tax_current=self.tax_snapshot(today.year, open_session, now, periods),
+            tax_previous=self.tax_snapshot(today.year - 1, open_session, now, periods),
         )
 
 

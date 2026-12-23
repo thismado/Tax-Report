@@ -214,18 +214,20 @@
             "data": {
               "car_tracker": "Company car position (optional)",
               "odometer_sensor": "Odometer sensor",
+              "car_address_sensor": "Address sensor",
               "list_price": "Gross list price",
               "ev_factor": "EV factor"
             },
             "data_description": {
               "car_tracker": "Arrival and departure of the company car at the office appear in notifications and on the dashboard.",
+              "car_address_sensor": "Sensor with the address of the parked car, e.g. \"Musterstraße 1, 20095 Hamburg, Deutschland\". It gives the place of business trips for the three-month limit.",
               "list_price": "Domestic gross list price at first registration incl. extras.",
               "ev_factor": "1 = combustion, 0.5 = hybrid/expensive EV, 0.25 = EV below the price limit."
             }
           },
           "travel": {
             "name": "Business trips and meals",
-            "description": "One-day trips over 8 h: 14 €. With overnight stay: day of departure and return 14 € each, full days 28 €. Provided meals cut the allowance. The three-month limit and trips abroad are not handled.",
+            "description": "One-day trips over 8 h: 14 €. With overnight stay: day of departure and return 14 € each, full days 28 €. Provided meals cut the allowance. After three months at the same place it ends (three-month limit). Trips abroad are not handled.",
             "data": {
               "trip_reimbursement": "Reimbursement by the employer",
               "trip_breakfast_default": "Breakfast usually provided after a night"
@@ -710,6 +712,14 @@
           "name": "Reimbursed",
           "description": "Tax-free reimbursed amount of this trip. Empty = as set."
         },
+        "orte": {
+          "name": "Places",
+          "description": "Place per day, e.g. 2026-12-15=Hamburg, 2026-12-16=Bremen; other days stay. A single place applies to all days, empty removes the places. Tell customers in one town apart like this: \"Hamburg – customer A\"."
+        },
+        "ohne_dreimonatsfrist": {
+          "name": "Without three-month limit",
+          "description": "The three-month limit does not apply to this trip; its days do not count for the limit at the place either."
+        },
         "notiz": {
           "name": "Note",
           "description": "E.g. destination or occasion."
@@ -941,6 +951,9 @@
     },
     "trip_meals_invalid": {
       "message": "Meals for {day} do not match the trip."
+    },
+    "trip_place_invalid": {
+      "message": "The place for {day} does not match the trip."
     },
     "scripts_not_loaded": {
       "message": "Home Assistant's script integration is not loaded (for example in recovery mode). With \"Configuration only\" you get the scripts to copy."

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time
+import re
 from typing import Any
 
 from homeassistant.core import (
@@ -75,6 +76,8 @@ ATTR_RETURN = "rueckkehr"
 ATTR_OVERNIGHT = "uebernachtung"
 ATTR_MEALS = "mahlzeiten"
 ATTR_REIMBURSED = "erstattet"
+ATTR_PLACES = "orte"
+ATTR_UNLIMITED = "ohne_dreimonatsfrist"
 ATTR_NOTE = "notiz"
 
 DAY_TYPE_AUTO = "automatisch"
@@ -83,6 +86,9 @@ CAR_YES = "ja"
 CAR_NO = "nein"
 CAR_AUTO = "automatisch"
 AUTO_ALIASES = {"automatisch", "automatic", "auto"}
+
+MAX_PLACE_LENGTH = 100
+_DAY_ASSIGNMENT = re.compile(r"\d{4}-\d{2}-\d{2}\s*=")
 
 
 def _local_datetime(value: Any) -> datetime:
@@ -144,6 +150,36 @@ def _meals(value: Any) -> dict[str, str] | None:
             raise vol.Invalid(f"invalid meals {letters!r}, use f, m, a")
         result[day.isoformat()] = text
     return result
+
+
+def _places(value: Any) -> dict[str, str] | str | None:
+    """Places per day: a mapping, "2026-12-15=Hamburg, 2026-12-16=Bremen" or one for all days.
+
+    Days that are not named stay as they are; an empty value removes the places.
+    """
+    if value is None or isinstance(value, str):
+        text = (value or "").strip()
+        if not _DAY_ASSIGNMENT.match(text):
+            return _place(text) or None
+        parts = re.split(r"[,;]\s*(?=\d{4}-\d{2}-\d{2}\s*=)", text)
+        value = {day.strip(): place for day, _, place in (p.partition("=") for p in parts)}
+    if not isinstance(value, dict):
+        raise vol.Invalid("invalid places, use YYYY-MM-DD=Hamburg")
+    result: dict[str, str] = {}
+    for key, place in value.items():
+        try:
+            day = key if isinstance(key, date) else date.fromisoformat(str(key).strip())
+        except ValueError as err:
+            raise vol.Invalid(f"invalid date {key!r}") from err
+        result[day.isoformat()] = _place(place)
+    return result
+
+
+def _place(value: Any) -> str:
+    text = str(value or "").strip()
+    if len(text) > MAX_PLACE_LENGTH:
+        raise vol.Invalid(f"place too long (at most {MAX_PLACE_LENGTH} characters)")
+    return text
 
 
 def _yes_no(value: Any) -> bool:
@@ -219,6 +255,8 @@ CORRECT_TRIP_SCHEMA = vol.Schema(
         vol.Optional(ATTR_REIMBURSED): _auto_or(
             vol.All(vol.Coerce(float), vol.Range(min=0, max=100000))
         ),
+        vol.Optional(ATTR_PLACES): _places,
+        vol.Optional(ATTR_UNLIMITED): _yes_no,
         vol.Optional(ATTR_NOTE): vol.Any(None, cv.string),
         vol.Optional(ATTR_DELETE, default=False): cv.boolean,
     }
@@ -299,6 +337,8 @@ async def _correct_trip(call: ServiceCall) -> ServiceResponse:
         (ATTR_OVERNIGHT, "overnight"),
         (ATTR_MEALS, "meals"),
         (ATTR_REIMBURSED, "reimbursed"),
+        (ATTR_PLACES, "places"),
+        (ATTR_UNLIMITED, "unlimited"),
         (ATTR_NOTE, "note"),
     ):
         if attr in data:

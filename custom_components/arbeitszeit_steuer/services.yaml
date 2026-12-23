@@ -130,6 +130,13 @@ correct_trip:
           step: 0.01
           mode: box
           unit_of_measurement: "€"
+    orte:
+      example: "2026-12-15=Hamburg, 2026-12-16=Bremen"
+      selector:
+        text:
+    ohne_dreimonatsfrist:
+      selector:
+        boolean:
     notiz:
       example: Kundentermin Hamburg
       selector:

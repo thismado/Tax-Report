@@ -21,6 +21,7 @@ from .const import DOMAIN
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .entity import DEVICE_TAX_CURRENT, DEVICE_TAX_PREVIOUS
 from .ledger import Span, target_for_day
+from .logic.travel import local_dates
 from .models import BreakEntry, TripEntry
 
 WS_ENTITIES = f"{DOMAIN}/entities"
@@ -147,17 +148,24 @@ def _trip(coordinator: ArbeitszeitCoordinator, trip_id: str | None) -> dict[str,
         return None
     current = coordinator.open_trip
     if current is not None and current.id == trip_id:
+        places, streets = coordinator.open_trip_places(current)
+        days = local_dates(current.start, max(current.start, dt_util.now()), coordinator.tz)
         return {
             "id": current.id,
             "open": True,
             "start": _iso(current.start),
             "end": None,
             "source": current.source.value,
+            "days": [
+                {"date": key, "place": places.get(key), "street": streets.get(key)}
+                for key in (d.isoformat() for d in days)
+            ],
         }
     trip = coordinator.ledger.get(trip_id)
     if not isinstance(trip, TripEntry):
         return None
     result = coordinator.trip_result(trip)
+    places, streets = trip.places or {}, trip.streets or {}
     return {
         "id": trip.id,
         "open": False,
@@ -169,6 +177,7 @@ def _trip(coordinator: ArbeitszeitCoordinator, trip_id: str | None) -> dict[str,
         "multi_day": result.overnight,
         "meals": trip.meals,  # None: automatic
         "reimbursed": trip.reimbursed,  # None: from the options
+        "unlimited": trip.unlimited,  # exempt from the three-month limit
         "days": [
             {
                 "date": d.day.isoformat(),
@@ -179,6 +188,9 @@ def _trip(coordinator: ArbeitszeitCoordinator, trip_id: str | None) -> dict[str,
                 "net": float(d.net),
                 "reimbursed": float(d.reimbursed),
                 "deductible": float(d.deductible),
+                "place": places.get(d.day.isoformat()),
+                "street": streets.get(d.day.isoformat()),
+                "expired": d.expired,  # three months at the place are over
             }
             for d in result.days
         ],
@@ -239,6 +251,7 @@ def ws_day(
             if open_session
             else None,
             "trip": _trip(coordinator, summary.trip_id),
+            "places": coordinator.known_places(),
         },
     )
 

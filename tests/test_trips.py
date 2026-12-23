@@ -127,8 +127,9 @@ async def test_multi_day_trip_from_calendar(
 
     info = next(c.data for c in notes if c.data.get("title") == "Dienstreise 02.–04.03. erfasst")
     assert info["message"] == (
-        "Mehrtägig, 06:45 bis 19:10. Pauschalen 14 € + 28 € + 14 €, Frühstück 2× −11,20 €"
-        " = 44,80 € (vom Arbeitgeber erstattet). Anpassen im Dashboard."
+        "Mehrtägig, 06:45 bis 19:10. Pauschalen 14 € + 28 € + 14 €,"
+        " Frühstück 2× 5,60 € = −11,20 €, zusammen 44,80 € (vom Arbeitgeber erstattet)."
+        " Anpassen im Dashboard."
     )
     # the question about the working time comes last
     assert _titles(notes)[-1] == "Dienstreise beendet um 19:10?"
@@ -167,8 +168,7 @@ async def test_trip_started_at_home_begins_when_leaving(
     assert (trip.start, trip.end) == (_at(2, 7, 5), _at(2, 17, 30))
     info = next(c.data for c in notes if c.data.get("title") == "Dienstreise 02.03. erfasst")
     assert info["message"] == (
-        "Eintägig, 07:05 bis 17:30 (10,4 h). Pauschalen 14,00 € = 14,00 € (absetzbar)."
-        " Anpassen im Dashboard."
+        "Eintägig, 07:05 bis 17:30 (10,4 h). Pauschale 14,00 € (absetzbar). Anpassen im Dashboard."
     )
     travel = coordinator.data.tax_current.travel
     assert (travel.single_trips, travel.deductible) == (1, Decimal("14.00"))
