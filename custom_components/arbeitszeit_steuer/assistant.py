@@ -386,6 +386,14 @@ class SuggestionAssistant:
         """Short text of a suggestion (title of the notification)."""
         return self.content(s)[0]
 
+    def plain_title(self, s: Suggestion) -> str:
+        """What was suggested, without the state of the notification.
+
+        For past suggestions: no reminder prefix, no reply error and no
+        reference to the session that is running now.
+        """
+        return self._main_title(s, None)
+
     def card_content(self, s: Suggestion) -> dict[str, Any]:
         """Message and answers of a suggestion for the suggestions card."""
         _title, message, actions = self.content(s)

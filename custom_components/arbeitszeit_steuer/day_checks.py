@@ -162,7 +162,7 @@ class DayChecks:
                     )
                     if not reviewed:
                         titles = tuple(
-                            self.assistant.describe(s)
+                            self.assistant.plain_title(s)
                             for s in sorted(unanswered[day], key=lambda s: s.proposed_at)
                         )
                 summary = coordinator.ledger.summarize(day, settings)

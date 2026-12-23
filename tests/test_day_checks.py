@@ -96,6 +96,21 @@ async def test_unanswered_suggestion_and_confirm(
     assert _own_issues(hass) == []
 
 
+async def test_issue_names_the_suggestion_not_its_notification(
+    hass: HomeAssistant, setup_integration: SetupIntegration, freezer: FrozenDateTimeFactory
+) -> None:
+    """A reminder does not change the text of the issue."""
+    entry = await setup_integration(at="2026-03-02T08:00:00+01:00")
+    assistant = entry.runtime_data.assistant
+    suggestion = await assistant.async_suggest(
+        SuggestionKind.START, Source.LAPTOP, _at(2, 8, 12), Location.HOMEOFFICE
+    )
+    await _move(hass, freezer, _at(2, 9, 0))
+    assert assistant.describe(assistant.get(suggestion.id)) == "Erinnerung: Homeoffice ab 08:12?"
+    await _move(hass, freezer, _at(3, 0, 0) + timedelta(seconds=10))
+    assert _issue(hass).translation_placeholders["suggestions"] == "Homeoffice ab 08:12?"
+
+
 async def test_long_day_and_correct_times(
     hass: HomeAssistant, setup_integration: SetupIntegration, freezer: FrozenDateTimeFactory
 ) -> None:
