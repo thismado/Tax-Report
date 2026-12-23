@@ -19,6 +19,7 @@ from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .dashboard import async_check_settings_view, async_ensure_dashboard
 from .day_checks import DayChecks, async_remove_issues
 from .detectors import Detectors
+from .places import TripPlaces
 from .services import async_setup_services
 from .settings_page import async_setup_settings_websocket
 from .trips import TripTracker
@@ -58,6 +59,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     trips = TripTracker(hass, coordinator, assistant)
     coordinator.trips = trips
     await trips.async_setup()
+    places = TripPlaces(hass, coordinator, assistant)
+    coordinator.places = places
+    await places.async_setup()
     await Detectors(hass, coordinator, assistant, trips).async_setup()
     day_checks = DayChecks(hass, coordinator, assistant)
     coordinator.day_checks = day_checks

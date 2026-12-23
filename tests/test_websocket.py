@@ -160,7 +160,10 @@ async def test_day_with_trip(
     entry = await setup_integration(at="2026-03-05T08:00:00+01:00")
     client = await _connect(hass_ws_client, hass, freezer, real)
     coordinator = entry.runtime_data
-    trip = await coordinator.async_correct_trip(None, _at(2, 7), _at(4, 19), note="Hamburg")
+    trip = await coordinator.async_correct_trip(
+        None, _at(2, 7), _at(4, 19), note="Hamburg", places={"2026-03-03": "Hamburg – Kunde A"}
+    )
+    trip.streets = {"2026-03-03": "Musterstraße 5"}
 
     await client.send_json_auto_id({"type": "arbeitszeit_steuer/day", "datum": "2026-03-03"})
     day = (await client.receive_json())["result"]
@@ -180,6 +183,13 @@ async def test_day_with_trip(
         ("2026-03-04", "last", 14.0, "f"),
     ]
     assert (info["net"], info["reimbursed_total"], info["deductible"]) == (44.8, 44.8, 0.0)
+    assert info["unlimited"] is False
+    assert [(d["place"], d["street"], d["expired"]) for d in info["days"]] == [
+        (None, None, False),
+        ("Hamburg – Kunde A", "Musterstraße 5", False),
+        (None, None, False),
+    ]
+    assert day["places"] == ["Hamburg – Kunde A"]
 
     await client.send_json_auto_id({"type": "arbeitszeit_steuer/day", "datum": "2026-03-05"})
     assert (await client.receive_json())["result"]["trip"] is None
@@ -188,3 +198,4 @@ async def test_day_with_trip(
     await client.send_json_auto_id({"type": "arbeitszeit_steuer/day"})
     info = (await client.receive_json())["result"]["trip"]
     assert (info["id"], info["open"], info["end"]) == (open_trip.id, True, None)
+    assert info["days"] == [{"date": "2026-03-05", "place": None, "street": None}]

@@ -9,6 +9,7 @@ sent again with buttons when the person comes home.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any, Final
@@ -22,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ACTION_PREFIX,
+    CONF_CAR_ADDRESS_SENSOR,
     CONF_CAR_TRACKER,
     CONF_DASHBOARD_PATH,
     CONF_EVENING_ENABLED,
@@ -37,6 +39,7 @@ from .const import (
     Location,
     Source,
 )
+from .logic.sites import SitePeriod, place_key
 from .logic.split import floor_minute
 from .logic.time_input import format_hours_de, parse_time_input, parse_time_ranges
 from .logic.travel import TripResult
@@ -123,6 +126,9 @@ _OVERRIDE_TITLES: Final = {
     DayType.SICK: "Krankheitstag überschrieben",
     DayType.FREE: "Freier Tag überschrieben",
 }
+
+# streets named in the warning before the three-month limit
+MAX_STREETS: Final = 4
 
 SUPPRESS_START: Final = "start"
 KEEP_DAYS: Final = 31
@@ -1011,7 +1017,17 @@ class SuggestionAssistant:
 
     async def async_trip_feedback(self, entry: TripEntry, result: TripResult) -> None:
         """Info after a business trip was recorded (return home)."""
-        await self.async_info(*trip_texts(result), tag="arbz_trip_done")
+        places = trip_places(entry)
+        missing = not places and self.coordinator.settings.get(CONF_CAR_ADDRESS_SENSOR)
+        texts = trip_texts(result, places, "Ort nicht erkannt." if missing else "")
+        await self.async_info(*texts, tag="arbz_trip_done")
+
+    async def async_site_warning(self, period: SitePeriod) -> bool:
+        """Warning before the three months at a place end; False without a notify service."""
+        if self._notify_target() is None:
+            return False
+        await self.async_info(*site_warning_texts(period), tag="arbz_site_limit")
+        return True
 
     async def async_status_notification(self, info: dict[str, Any]) -> bool:
         """Send today's status (``companion.status_info``); False without a notify service."""
@@ -1039,37 +1055,80 @@ def _date_range(result: TripResult) -> str:
     return f"{first.strftime('%d.%m.')}–{last.strftime('%d.%m.')}"
 
 
-def trip_texts(result: TripResult) -> tuple[str, str]:
+def join_words(words: Sequence[str]) -> str:
+    """German list: "A", "A und B", "A, B und C"."""
+    if len(words) < 2:
+        return "".join(words)
+    return f"{', '.join(words[:-1])} und {words[-1]}"
+
+
+def trip_places(entry: TripEntry) -> list[str]:
+    """Different places of a trip in the order they were visited."""
+    places: dict[str, str] = {}
+    for _day, place in sorted((entry.places or {}).items()):
+        places.setdefault(place_key(place), place)
+    return list(places.values())
+
+
+def _breakfast_text(result: TripResult) -> str:
+    """Cut for provided meals: "Frühstück 2× 5,60 € = −11,20 €"."""
+    cuts = [d for d in result.days if d.cut > 0]
+    total = f"−{euro(result.cut)}"
+    if any(d.meals != "f" for d in cuts):
+        return f"Mahlzeiten {total}"
+    if len(cuts) > 1 and len({d.cut for d in cuts}) == 1:
+        return f"Frühstück {len(cuts)}× {euro(cuts[0].cut)} = {total}"
+    return f"Frühstück {total}"
+
+
+def trip_texts(result: TripResult, places: Sequence[str] = (), hint: str = "") -> tuple[str, str]:
     """Title and message about a recorded business trip."""
     title = f"Dienstreise {_date_range(result)} erfasst"
     times = f"{clock(result.start)} bis {clock(result.end)}"
+    where = f" in {join_words(places)}" if places else ""
     counted = [d for d in result.days if d.allowance > 0]
+    expired = sum(1 for d in result.days if d.expired)
+    closing = f"{hint} Anpassen im Dashboard.".lstrip()
     if result.overnight:
-        kind = f"Mehrtägig, {times}"
-        amounts = " + ".join(euro(d.allowance).replace(",00", "") for d in counted)
+        kind = f"Mehrtägig{where}, {times}"
+        amounts = [euro(d.allowance).replace(",00", "") for d in counted]
     else:
         minutes = int((result.end - result.start).total_seconds() // 60)
-        kind = f"Eintägig, {times} ({format_hours_de(minutes)})"
-        amounts = euro(result.allowance) if counted else ""
+        kind = f"Eintägig{where}, {times} ({format_hours_de(minutes)})"
+        amounts = [euro(d.allowance) for d in counted]
     if not counted:
-        return title, f"{kind}: unter 8 h, keine Verpflegungspauschale. Anpassen im Dashboard."
-    parts = [f"{kind}. Pauschalen {amounts}"]
-    breakfasts = sum(1 for d in counted if "f" in d.meals)
+        reason = "Dreimonatsfrist abgelaufen" if expired else "unter 8 h"
+        return title, f"{kind}: {reason}, keine Verpflegungspauschale. {closing}"
     if result.cut > 0:
-        meals = (
-            f"Frühstück {breakfasts}×"
-            if breakfasts and all(d.meals in ("", "f") for d in counted)
-            else "Mahlzeiten"
+        text = (
+            f"Pauschalen {' + '.join(amounts)}, {_breakfast_text(result)}, "
+            f"zusammen {euro(result.net)}"
         )
-        parts.append(f"{meals} −{euro(result.cut)}")
-    text = ", ".join(parts) + f" = {euro(result.net)}"
+    elif len(amounts) > 1:
+        text = f"Pauschalen {' + '.join(amounts)} = {euro(result.net)}"
+    else:
+        text = f"Pauschale {euro(result.net)}"
     if result.net > 0 and result.reimbursed >= result.net:
         text += " (vom Arbeitgeber erstattet)"
     elif result.reimbursed > 0:
         text += f", erstattet {euro(result.reimbursed)}, absetzbar {euro(result.deductible)}"
     else:
         text += " (absetzbar)"
-    return title, f"{text}. Anpassen im Dashboard."
+    if expired:
+        days = "1 Tag" if expired == 1 else f"{expired} Tage"
+        text += f". Dreimonatsfrist abgelaufen: {days} ohne Pauschale"
+    return title, f"{kind}. {text}. {closing}"
+
+
+def site_warning_texts(period: SitePeriod) -> tuple[str, str]:
+    """Title and message before the three months at a place end."""
+    title = f"{period.place}: Dreimonatsfrist endet am {period.end:%d.%m.}"
+    message = "Danach gibt es keine Verpflegungspauschale mehr."
+    if len(period.streets) > 1:
+        shown = ", ".join(period.streets[:MAX_STREETS])
+        more = " u. a." if len(period.streets) > MAX_STREETS else "."
+        message += f" Besucht: {shown}{more} Verschiedene Kunden? Dann im Dashboard trennen."
+    return title, message
 
 
 def _error(key: str, **placeholders: str) -> ServiceValidationError:

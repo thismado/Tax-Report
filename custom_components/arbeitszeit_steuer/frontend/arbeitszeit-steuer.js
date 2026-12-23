@@ -8,7 +8,7 @@
  * Renamed entity ids, other names, areas or languages keep working.
  */
 
-const VERSION = "0.6.1";
+const VERSION = "0.7.0";
 const DOMAIN = "arbeitszeit_steuer";
 const LOCATIONS = ["homeoffice", "office", "business_trip"];
 const DAY_TYPES = ["homeoffice", "office", "business_trip", "vacation", "sick", "free"];
@@ -181,6 +181,19 @@ const STRINGS = {
     meal_reimbursed: "vom Arbeitgeber erstattet",
     meal_deductible: "absetzbar",
     trip_open_since: "Laufende Reise seit {start}",
+    trip_expired: "Dreimonatsfrist abgelaufen, keine Pauschale",
+    trip_places: "Ort je Tag",
+    trip_place_all: "Ort (alle Tage)",
+    place_for_all: "Für alle Tage übernehmen",
+    place_hint:
+      "Für die Dreimonatsfrist. Mehrere Kunden in einer Stadt so trennen: „Hamburg – Kunde A“.",
+    unlimited: "Dreimonatsfrist gilt für diese Reise nicht",
+    unlimited_short: "ohne Dreimonatsfrist",
+    limit: "Dreimonatsfrist {place}",
+    limit_until: "bis {date}",
+    limit_over: "abgelaufen am {date}",
+    limit_restart: "Neue Frist bei einem Einsatz ab {date}, wenn du bis dahin nicht dort bist.",
+    limit_days: "Tage ohne Pauschale (Dreimonatsfrist)",
   },
   en: {
     title: "Working time",
@@ -335,6 +348,19 @@ const STRINGS = {
     meal_reimbursed: "reimbursed by the employer",
     meal_deductible: "deductible",
     trip_open_since: "Running trip since {start}",
+    trip_expired: "three-month limit reached, no allowance",
+    trip_places: "Place per day",
+    trip_place_all: "Place (all days)",
+    place_for_all: "Use for all days",
+    place_hint:
+      "For the three-month limit. Tell customers in one town apart: “Hamburg – customer A”.",
+    unlimited: "The three-month limit does not apply to this trip",
+    unlimited_short: "without three-month limit",
+    limit: "Three-month limit {place}",
+    limit_until: "until {date}",
+    limit_over: "ended on {date}",
+    limit_restart: "A new period begins with work there from {date} on, if you are not there before.",
+    limit_days: "Days without allowance (three-month limit)",
   },
 };
 
@@ -1239,6 +1265,9 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         .mealrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
           padding: 4px 0; font-size: 0.9em; }
         .mealrow > span { min-width: 120px; }
+        .mealrow > input { flex: 1 1 160px; min-width: 0; }
+        .placeshead { display: flex; flex-wrap: wrap; align-items: center;
+          justify-content: space-between; gap: 4px 12px; }
         .form .label { font-size: 0.85em; color: var(--secondary-text-color); }
         label.check { flex-direction: row; align-items: center; gap: 4px; font-size: 0.9em;
           color: var(--primary-text-color); }
@@ -1313,11 +1342,18 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
     const trip = this._day.trip;
     if (!trip) return "";
     const kind = trip.open ? "" : ` · ${this.t(trip.multi_day ? "multi_day" : "one_day")}`;
+    const limit = trip.unlimited ? ` · ${esc(this.t("unlimited_short"))}` : "";
     const note = trip.note ? ` · ${esc(trip.note)}` : "";
+    const day = trip.days.find((d) => d.date === this._day.date);
+    const street = day?.street ? ` (${day.street})` : "";
+    const place = day?.place ? `${day.place}${street}` : "";
     let details = "";
-    if (!trip.open) {
-      const day = trip.days.find((d) => d.date === this._day.date);
-      let text = this.t("trip_no_allowance");
+    if (trip.open) {
+      if (place) {
+        details = `<div class="muted">${esc(this.t("trip_this_day", { text: place }))}</div>`;
+      }
+    } else {
+      let text = this.t(day?.expired ? "trip_expired" : "trip_no_allowance");
       if (day && day.allowance > 0) {
         const meals = day.meals
           ? ` (${[...day.meals].map((m) => this.t(`meal_${m}`)).join(", ")})`
@@ -1327,6 +1363,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
             ? `${fmtEuro(this._hass, day.allowance)} − ${fmtEuro(this._hass, day.cut)}${meals} = ${fmtEuro(this._hass, day.net)}`
             : fmtEuro(this._hass, day.allowance);
       }
+      if (place) text = `${place} · ${text}`;
       details = `<div class="muted">${esc(this.t("trip_this_day", { text }))}</div>
         <div class="muted">${esc(
           this.t("trip_total", {
@@ -1341,7 +1378,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         <ha-icon icon="mdi:bag-suitcase-outline"></ha-icon>
         <div class="grow"><span class="value">${esc(this._tripRange(trip))}</span> ${esc(
           this.t("trip")
-        )}<span class="muted">${esc(kind)}${note}</span>${details}</div>
+        )}<span class="muted">${esc(kind)}${limit}${note}</span>${details}</div>
         <button class="icon" title="${esc(this.t("edit"))}" data-trip-edit="${esc(trip.id)}">
           <ha-icon icon="mdi:pencil"></ha-icon></button>
         <button class="icon" title="${esc(trip.open ? this.t("discard") : this.t("remove"))}"
@@ -1377,6 +1414,10 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         .join("");
       meals = `<div class="wide"><div class="label">${esc(this.t("meals"))}</div>${rows}</div>`;
     }
+    const places = isNew
+      ? `<label class="wide">${esc(this.t("trip_place_all"))}<input type="text" name="ort"
+          list="places" maxlength="100"></label>`
+      : this._renderPlaces(trip.days);
     const reimbursed =
       trip.reimbursed === null || trip.reimbursed === undefined ? "" : String(trip.reimbursed);
     return `<div class="form" data-form>
@@ -1399,9 +1440,47 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         )}"></label>`
       }
       ${meals}
+      ${places}
+      <datalist id="places">${(this._day.places || [])
+        .map((place) => `<option value="${esc(place)}"></option>`)
+        .join("")}</datalist>
+      ${
+        isNew || open
+          ? ""
+          : `<label class="check wide"><input type="checkbox" data-unlimited
+        ${trip.unlimited ? "checked" : ""}>${esc(this.t("unlimited"))}</label>`
+      }
       <label class="wide">${esc(this.t("note"))}<input type="text" name="notiz"
         value="${esc(trip.note || "")}"></label>
       ${this._formButtons(this.t("save"))}</div>`;
+  }
+
+  /** Place of work per day of a trip (for the three-month limit). */
+  _renderPlaces(days) {
+    const rows = days
+      .map((day) => {
+        const date = fmtDate(this._hass, day.date);
+        return `<div class="mealrow"><span>${esc(date)}</span><input type="text"
+          data-place="${day.date}" list="places" maxlength="100" value="${esc(day.place || "")}"
+          title="${esc(day.street || "")}" aria-label="${esc(
+            `${this.t("trip_places")} ${date}`
+          )}"></div>`;
+      })
+      .join("");
+    const all =
+      days.length > 1
+        ? `<button data-place-all>${esc(this.t("place_for_all"))}</button>`
+        : "";
+    return `<div class="wide"><div class="placeshead"><span class="label">${esc(
+      this.t("trip_places")
+    )}</span>${all}</div>${rows}<div class="muted">${esc(this.t("place_hint"))}</div></div>`;
+  }
+
+  /** Copy the first entered place to all days of the form. */
+  _placeForAll() {
+    const inputs = [...this.shadowRoot.querySelectorAll("[data-place]")];
+    const first = inputs.find((node) => node.value.trim());
+    if (first) inputs.forEach((node) => (node.value = first.value.trim()));
   }
 
   _renderSessions() {
@@ -1578,6 +1657,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
     on("[data-trip-remove]", (node) =>
       this._openForm({ kind: "trip_remove", id: node.dataset.tripRemove })
     );
+    on("[data-place-all]", () => this._placeForAll());
     on("[data-close]", () => this._openForm(null));
     on("[data-submit]", () => this._submit());
     on("[data-save-day-type]", () => this._saveDayType());
@@ -1703,6 +1783,17 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         data.erstattet = Number(values.erstattet);
       }
     }
+    if (values.ort) data.orte = values.ort;
+    const places = {};
+    this.shadowRoot.querySelectorAll("[data-place]").forEach((node) => {
+      const old = trip?.days.find((day) => day.date === node.dataset.place)?.place ?? "";
+      if (node.value.trim() !== old) places[node.dataset.place] = node.value.trim();
+    });
+    if (Object.keys(places).length) data.orte = places;
+    const unlimited = this.shadowRoot.querySelector("[data-unlimited]");
+    if (unlimited && unlimited.checked !== Boolean(trip?.unlimited)) {
+      data.ohne_dreimonatsfrist = unlimited.checked;
+    }
     if (changed("notiz", trip?.note)) data.notiz = values.notiz;
     if (trip && !trip.open) {
       const meals = {};
@@ -1768,6 +1859,8 @@ const TAX_AMOUNT_KEYS = [
 ];
 
 const TAX_TRAVEL_KEYS = ["business_trips", "meal_allowance"];
+// the end of a three-month limit is highlighted this many days before
+const LIMIT_WARNING_DAYS = 14;
 
 class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
   static getStubConfig() {
@@ -1856,6 +1949,7 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
           background: var(--warning-color, #ffa600); opacity: 0.6; }
         h3 { font-size: 1em; font-weight: 500; margin: 12px 0 4px; }
         .row.sub { padding: 2px 0 2px 16px; border-bottom: none; }
+        .restart { padding-left: 16px; }
         .disclaimer { margin-top: 12px; font-size: 0.8em; }
       </style>
       <ha-card>
@@ -1907,12 +2001,46 @@ class ArbeitszeitTaxCard extends ArbeitszeitBaseCard {
     }
     html += sub("meal_allowance", this.t("meal_reimbursed"), euro(ma.erstattet));
     html += sub("meal_allowance", this.t("meal_deductible"), euro(ma.absetzbar));
+    if (Number(ta.tage_dreimonatsfrist_abgelaufen) > 0) {
+      html += sub(
+        "business_trips",
+        this.t("limit_days"),
+        esc(ta.tage_dreimonatsfrist_abgelaufen)
+      );
+    }
+    for (const limit of ta.dreimonatsfristen || []) html += this._renderLimit(limit);
     if (ta.laufende_reise_seit) {
       const since = fmtClock(this._hass, ta.laufende_reise_seit);
       const date = fmtDate(this._hass, String(ta.laufende_reise_seit).slice(0, 10));
       html += `<div class="muted">${esc(this.t("trip_open_since", { start: `${date} ${since}` }))}</div>`;
     }
     return html;
+  }
+
+  /** Three-month limit at one place: last day with an allowance. */
+  _renderLimit(limit) {
+    const date = (iso) => {
+      const [year, month, day] = String(iso).split("-");
+      return new Intl.DateTimeFormat(numberLocale(this._hass), {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(Date.UTC(year, month - 1, day)));
+    };
+    const over = limit.abgelaufen;
+    const days = (new Date(limit.ende) - new Date(todayIso(this._hass))) / 86400000;
+    const color = over ? "var(--error-color, #db4437)" : "var(--warning-color, #ffa600)";
+    const style = over || days <= LIMIT_WARNING_DAYS ? ` style="color: ${color}"` : "";
+    const text = this.t(over ? "limit_over" : "limit_until", { date: date(limit.ende) });
+    const restart = over
+      ? `<div class="muted restart">${esc(
+          this.t("limit_restart", { date: date(limit.neubeginn_ab) })
+        )}</div>`
+      : "";
+    return `<div class="row sub" data-limit><div class="grow muted">${esc(
+      this.t("limit", { place: limit.ort })
+    )}</div><div class="value"${style}>${esc(text)}</div></div>${restart}`;
   }
 }
 

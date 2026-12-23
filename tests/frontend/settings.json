@@ -662,6 +662,22 @@
      },
      {
       "selector": {
+       "entity": {
+        "domain": [
+         "sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "car_address_sensor",
+      "required": false,
+      "optional": true,
+      "label": "Adress-Sensor",
+      "description": "Sensor mit der Adresse des geparkten Autos, z. B. „Musterstraße 1, 20095 Hamburg, Deutschland“. Daraus kommt der Ort der Dienstreisen für die Dreimonatsfrist."
+     },
+     {
+      "selector": {
        "number": {
         "min": 0.0,
         "max": 500000.0,
@@ -765,7 +781,7 @@
      "trip_reimbursement": "full",
      "trip_breakfast_default": true
     },
-    "description": "Eintägig über 8 h: 14 €. Mit Übernachtung: An- und Abreisetag je 14 €, Zwischentage 28 €. Gestellte Mahlzeiten kürzen die Pauschale. Dreimonatsfrist und Ausland werden nicht berücksichtigt."
+    "description": "Eintägig über 8 h: 14 €. Mit Übernachtung: An- und Abreisetag je 14 €, Zwischentage 28 €. Gestellte Mahlzeiten kürzen die Pauschale. Nach drei Monaten am selben Ort entfällt sie (Dreimonatsfrist). Reisen ins Ausland werden nicht berücksichtigt."
    },
    {
     "id": "actions.homeoffice",
@@ -2069,6 +2085,22 @@
      },
      {
       "selector": {
+       "entity": {
+        "domain": [
+         "sensor"
+        ],
+        "multiple": false,
+        "reorder": false
+       }
+      },
+      "name": "car_address_sensor",
+      "required": false,
+      "optional": true,
+      "label": "Address sensor",
+      "description": "Sensor with the address of the parked car, e.g. \"Musterstraße 1, 20095 Hamburg, Deutschland\". It gives the place of business trips for the three-month limit."
+     },
+     {
+      "selector": {
        "number": {
         "min": 0.0,
         "max": 500000.0,
@@ -2172,7 +2204,7 @@
      "trip_reimbursement": "full",
      "trip_breakfast_default": true
     },
-    "description": "One-day trips over 8 h: 14 €. With overnight stay: day of departure and return 14 € each, full days 28 €. Provided meals cut the allowance. The three-month limit and trips abroad are not handled."
+    "description": "One-day trips over 8 h: 14 €. With overnight stay: day of departure and return 14 € each, full days 28 €. Provided meals cut the allowance. After three months at the same place it ends (three-month limit). Trips abroad are not handled."
    },
    {
     "id": "actions.homeoffice",

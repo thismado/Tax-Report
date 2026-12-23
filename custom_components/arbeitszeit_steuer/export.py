@@ -197,6 +197,7 @@ def tax_rows(coordinator: ArbeitszeitCoordinator, year: int) -> list[list[Any]]:
             snap.travel.days_partial,
         ],
         [f"Tage mit {de_number(p.meal_allowance_full)} € (Zwischentage)", snap.travel.days_full],
+        ["Tage ohne Pauschale (Dreimonatsfrist abgelaufen)", snap.travel.days_expired],
         ["Verpflegungspauschalen (€)", de_number(snap.travel.allowance)],
         ["Kürzung für Mahlzeiten (€)", de_number(snap.travel.cut)],
         ["Vom Arbeitgeber erstattet (€)", de_number(snap.travel.reimbursed)],
@@ -219,15 +220,18 @@ def trip_rows(coordinator: ArbeitszeitCoordinator, first: date, last: date) -> l
             "Rückkehr",
             "Art",
             "Datum",
+            "Ort",
             "Abwesenheit (h)",
             "Pauschale (€)",
             "Mahlzeiten",
             "Kürzung (€)",
             "Erstattet (€)",
             "Absetzbar (€)",
+            "Dreimonatsfrist",
             "Notiz",
         ]
     ]
+    periods = coordinator.site_periods()
     for number, trip in enumerate(
         (
             t
@@ -236,7 +240,7 @@ def trip_rows(coordinator: ArbeitszeitCoordinator, first: date, last: date) -> l
         ),
         start=1,
     ):
-        result = coordinator.trip_result(trip)
+        result = coordinator.trip_result(trip, periods)
         kind = "mehrtägig" if result.overnight else "eintägig"
         for day in result.days:
             rows.append(
@@ -246,12 +250,14 @@ def trip_rows(coordinator: ArbeitszeitCoordinator, first: date, last: date) -> l
                     dt_util.as_local(trip.end).strftime("%Y-%m-%d %H:%M"),
                     kind,
                     day.day.isoformat(),
+                    (trip.places or {}).get(day.day.isoformat(), ""),
                     _hours(day.minutes),
                     de_number(day.allowance),
                     ", ".join(_MEAL_LABELS[m] for m in day.meals),
                     de_number(day.cut),
                     de_number(day.reimbursed),
                     de_number(day.deductible),
+                    "ausgenommen" if trip.unlimited else "abgelaufen" if day.expired else "",
                     trip.note or "",
                 ]
             )

@@ -26,6 +26,7 @@ from .const import (
     CONF_BREAK_ROUND_UP,
     CONF_BREAK_THRESHOLD_1,
     CONF_BREAK_THRESHOLD_2,
+    CONF_CAR_ADDRESS_SENSOR,
     CONF_CAR_TRACKER,
     CONF_DAILY_TARGET_HOURS,
     CONF_DASHBOARD_PATH,
@@ -253,6 +254,7 @@ def _car_schema() -> vol.Schema:
         {
             vol.Optional(CONF_CAR_TRACKER): _entity("device_tracker"),
             vol.Optional(CONF_ODOMETER_SENSOR): _entity("sensor"),
+            vol.Optional(CONF_CAR_ADDRESS_SENSOR): _entity("sensor"),
             vol.Required(CONF_LIST_PRICE): _number(0, 500000, 1, "€"),
             vol.Required(CONF_EV_FACTOR): _select(EV_FACTORS, "ev_factor"),
         }

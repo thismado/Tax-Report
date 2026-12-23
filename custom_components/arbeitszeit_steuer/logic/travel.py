@@ -13,14 +13,16 @@ Rules (Germany, domestic trips, § 9 Abs. 4a EStG):
   of the *full* daily allowance (breakfast 20 %, lunch and dinner 40 % each),
   but never below zero.
 * Only the part not reimbursed tax-free by the employer is deductible.
+* After three months at the same place there is no allowance any more; the
+  days concerned come from ``sites.py``.
 
-The three-month limit at the same place and trips abroad are not handled.
+Trips abroad are not handled.
 An aid for the tax return; it does not replace tax advice.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 from decimal import ROUND_HALF_UP, Decimal
@@ -76,6 +78,7 @@ class TripDay:
     meals: str  # provided meals ("f", "m", "a")
     cut: Decimal
     reimbursed: Decimal
+    expired: bool = False  # no allowance any more: three months at the place are over
 
     @property
     def net(self) -> Decimal:
@@ -184,13 +187,15 @@ def evaluate_trip(
     breakfast_default: bool = True,
     reimbursed: float | None = None,
     reimbursement: str = REIMBURSE_FULL,
+    expired: Collection[date] = (),
 ) -> TripResult:
     """Allowance, meal cuts and reimbursement per calendar day of a trip.
 
     ``meals`` ``None`` uses the default (breakfast after every night if
     ``breakfast_default``). ``reimbursed`` ``None`` uses ``reimbursement``:
     the employer pays the full net allowance or nothing. An explicit amount
-    is assigned to the days in order, up to their net allowance.
+    is assigned to the days in order, up to their net allowance. ``expired``
+    are the days after the three-month limit; they get no allowance.
     """
     days = local_dates(start, end, tz)
     stay = is_overnight(start, end, tz, overnight)
@@ -227,8 +232,10 @@ def evaluate_trip(
     remaining = None if reimbursed is None else _money(max(_ZERO, _dec(reimbursed)))
     result: list[TripDay] = []
     for day in days:
-        allowance = allowances[day]
-        meal_text = provided.get(day, "") if allowance > 0 else ""
+        over = day in expired and allowances[day] > 0
+        allowance = _ZERO if over else allowances[day]
+        # the meals of an expired day are kept: they count again if the place is corrected
+        meal_text = provided.get(day, "") if allowances[day] > 0 else ""
         cut = _cut(meal_text, allowance, params_for(day.year))
         net = allowance - cut
         if remaining is None:
@@ -245,6 +252,7 @@ def evaluate_trip(
                 meals=meal_text,
                 cut=cut,
                 reimbursed=paid,
+                expired=over,
             )
         )
     return TripResult(start=start, end=end, overnight=stay, days=tuple(result))
@@ -258,6 +266,7 @@ class TravelYear:
     multi_day_trips: int = 0  # trips with overnight stay started in the year
     days_partial: int = 0  # days with the partial allowance (14 €)
     days_full: int = 0  # days with the full allowance (28 €)
+    days_expired: int = 0  # days without an allowance after three months
     allowance: Decimal = _ZERO
     cut: Decimal = _ZERO
     net: Decimal = _ZERO
@@ -272,7 +281,7 @@ class TravelYear:
 
 def travel_year(year: int, trips: Iterable[TripResult], until: date | None = None) -> TravelYear:
     """Sum the trips of ``year``; days are assigned to their calendar year."""
-    single = multi = partial = full = 0
+    single = multi = partial = full = expired = 0
     allowance = cut = net = reimbursed = deductible = _ZERO
     for trip in trips:
         counted = [d for d in trip.days if d.day.year == year and (until is None or d.day <= until)]
@@ -283,6 +292,8 @@ def travel_year(year: int, trips: Iterable[TripResult], until: date | None = Non
             else:
                 single += 1
         for day in counted:
+            if day.expired:
+                expired += 1
             if day.allowance <= 0:
                 continue
             if day.kind == TripDayKind.FULL:
@@ -299,6 +310,7 @@ def travel_year(year: int, trips: Iterable[TripResult], until: date | None = Non
         multi_day_trips=multi,
         days_partial=partial,
         days_full=full,
+        days_expired=expired,
         allowance=_money(allowance),
         cut=_money(cut),
         net=_money(net),

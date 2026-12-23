@@ -102,7 +102,18 @@ const STATES = {
   },
   "sensor.steuer_reisen": {
     state: "3",
-    attributes: { jahr: 2026, eintaegig: 2, mehrtaegig: 1, laufende_reise_seit: null },
+    attributes: {
+      jahr: 2026, eintaegig: 2, mehrtaegig: 1, laufende_reise_seit: null,
+      tage_dreimonatsfrist_abgelaufen: 4,
+      dreimonatsfristen: [
+        { ort: "Bremen", beginn: "2025-11-24", ende: "2026-02-23", abgelaufen: true,
+          letzter_tag_vor_ort: "2026-02-27", neubeginn_ab: "2026-03-28" },
+        { ort: "Hamburg – Kunde <A>", beginn: "2025-12-15", ende: "2026-03-14", abgelaufen: false,
+          letzter_tag_vor_ort: "2026-02-27", neubeginn_ab: "2026-03-28" },
+        { ort: "Kiel", beginn: "2026-02-23", ende: "2026-05-22", abgelaufen: false,
+          letzter_tag_vor_ort: "2026-02-27", neubeginn_ab: "2026-03-28" },
+      ],
+    },
   },
   "sensor.steuer_verpflegung": {
     state: "50.4",
@@ -143,20 +154,21 @@ const DAY = {
   ],
   breaks: [{ id: "b1", start: null, end: null, minutes: 15, source: "service", note: null }],
   open_session: { id: "open1", start: "2026-03-02T07:58:00+01:00", location: "office" },
+  places: ["Hamburg", "Bremen"],
 };
 
 // a day of a business trip (02.–04.03.); breakfast after both nights
 const TRIP = {
   id: "t1", open: false, start: "2026-03-02T07:00:00+01:00", end: "2026-03-04T19:00:00+01:00",
   source: "business_trip", note: "Hamburg", overnight: null, multi_day: true, meals: null,
-  reimbursed: null,
+  reimbursed: null, unlimited: false,
   days: [
     { date: "2026-03-02", kind: "first", allowance: 14, meals: "", cut: 0, net: 14,
-      reimbursed: 14, deductible: 0 },
+      reimbursed: 14, deductible: 0, place: "Hamburg", street: "Musterstraße 5", expired: false },
     { date: "2026-03-03", kind: "full", allowance: 28, meals: "f", cut: 5.6, net: 22.4,
-      reimbursed: 22.4, deductible: 0 },
+      reimbursed: 22.4, deductible: 0, place: "Hamburg", street: null, expired: false },
     { date: "2026-03-04", kind: "last", allowance: 14, meals: "f", cut: 5.6, net: 8.4,
-      reimbursed: 8.4, deductible: 0 },
+      reimbursed: 8.4, deductible: 0, place: null, street: null, expired: false },
   ],
   allowance: 56, cut: 11.2, net: 44.8, reimbursed_total: 44.8, deductible: 0,
 };
@@ -429,13 +441,14 @@ async function testGerman(page) {
   // business trip: add on a day without trip
   await click(page, "correction-card", "[data-add-trip]");
   await fill(page, "correction-card", "[data-form] [name=rueckkehr]", "2026-03-02T17:30");
+  await fill(page, "correction-card", "[data-form] [name=ort]", " Hamburg ");
   await fill(page, "correction-card", "[data-form] [name=notiz]", "Kunde");
   await click(page, "correction-card", "[data-submit]");
   await settle(page);
   call = await lastService(page);
   assert.equal(call.service, "correct_trip");
   assert.deepEqual(call.service_data, {
-    abfahrt: "2026-03-02T07:00", rueckkehr: "2026-03-02T17:30", notiz: "Kunde",
+    abfahrt: "2026-03-02T07:00", rueckkehr: "2026-03-02T17:30", orte: "Hamburg", notiz: "Kunde",
   });
 
   // a day of a trip: row with the allowance of the day, meals per day
@@ -444,7 +457,7 @@ async function testGerman(page) {
   await settle(page);
   let tripText = await text(page, "correction-card");
   assert.match(tripText, /02\.03\. 07:00 – 04\.03\. 19:00 Dienstreise · mehrtägig · Hamburg/);
-  assert.match(tripText, /An diesem Tag: 14,00\s€/);
+  assert.match(tripText, /An diesem Tag: Hamburg \(Musterstraße 5\) · 14,00\s€/);
   assert.match(tripText, /Reise: 44,80\s€ nach Kürzung, erstattet 44,80\s€, absetzbar 0,00\s€/);
   assert.doesNotMatch(tripText, /Dienstreise nachtragen/);
   await click(page, "correction-card", "[data-trip-edit=t1]");
@@ -467,6 +480,73 @@ async function testGerman(page) {
     erstattet: 20,
     mahlzeiten: { "2026-03-02": "a", "2026-03-03": "f", "2026-03-04": "f" },
   });
+  // places: one for all days, one day different, exempt from the three-month limit
+  await click(page, "correction-card", "[data-trip-edit=t1]");
+  assert.deepEqual(
+    await page.evaluate(() =>
+      [...document.getElementById("correction-card").shadowRoot.querySelectorAll("option")]
+        .filter((node) => node.parentNode.id === "places")
+        .map((node) => node.value)
+    ),
+    ["Hamburg", "Bremen"]
+  );
+  await fill(page, "correction-card", "[data-place='2026-03-02']", "Hamburg – Kunde B");
+  await click(page, "correction-card", "[data-place-all]");
+  await fill(page, "correction-card", "[data-place='2026-03-03']", "Hamburg");
+  await click(page, "correction-card", "[data-unlimited]");
+  await click(page, "correction-card", "[data-submit]");
+  await settle(page);
+  call = await lastService(page);
+  assert.deepEqual(call.service_data, {
+    reise_id: "t1",
+    orte: { "2026-03-02": "Hamburg – Kunde B", "2026-03-04": "Hamburg – Kunde B" },
+    ohne_dreimonatsfrist: true,
+  });
+
+  // three months are over; exempt trips say so
+  const day = (trip) =>
+    page.evaluate((trip) => {
+      const card = document.getElementById("correction-card");
+      window.dayData = { ...window.dayData, trip };
+      card._setDate("2026-03-02");
+    }, trip);
+  const over = { ...TRIP.days[0], allowance: 0, net: 0, reimbursed: 0, expired: true };
+  await day({ ...TRIP, days: [over, ...TRIP.days.slice(1)] });
+  await settle(page);
+  assert.match(
+    await text(page, "correction-card"),
+    /An diesem Tag: Hamburg \(Musterstraße 5\) · Dreimonatsfrist abgelaufen, keine Pauschale/
+  );
+  await day({ ...TRIP, unlimited: true });
+  await settle(page);
+  assert.match(
+    await text(page, "correction-card"),
+    /Dienstreise · mehrtägig · ohne Dreimonatsfrist · Hamburg/
+  );
+
+  // running trip: only the place of a day
+  await day({
+    id: "t2", open: true, start: "2026-03-01T07:00:00+01:00", end: null, source: "ui",
+    days: [
+      { date: "2026-03-01", place: null, street: null },
+      { date: "2026-03-02", place: "Hamburg", street: "Musterstraße 5" },
+    ],
+  });
+  await settle(page);
+  assert.match(
+    await text(page, "correction-card"),
+    /unterwegs seit 01\.03\. 07:00 Dienstreise.*An diesem Tag: Hamburg \(Musterstraße 5\)/
+  );
+  await click(page, "correction-card", "[data-trip-edit=t2]");
+  await fill(page, "correction-card", "[data-place='2026-03-01']", "Bremen");
+  await click(page, "correction-card", "[data-submit]");
+  await settle(page);
+  assert.deepEqual((await lastService(page)).service_data, {
+    reise_id: "t2", orte: { "2026-03-01": "Bremen" },
+  });
+  await day(TRIP);
+  await settle(page);
+
   await click(page, "correction-card", "[data-trip-remove=t1]");
   assert.match(
     await text(page, "correction-card"),
@@ -492,6 +572,18 @@ async function testGerman(page) {
   assert.match(tax, /Verpflegungspauschalen\s*50,40\s€/);
   assert.match(tax, /Kürzung für Mahlzeiten\s*−11,20\s€/);
   assert.match(tax, /absetzbar\s*0,00\s€/);
+  assert.match(tax, /Tage ohne Pauschale \(Dreimonatsfrist\)\s*4/);
+  assert.match(
+    tax,
+    /Dreimonatsfrist Bremen\s*abgelaufen am 23\.02\.2026\s*Neue Frist bei einem Einsatz ab 28\.03\.2026/
+  );
+  assert.match(tax, /Dreimonatsfrist Hamburg – Kunde <A>\s*bis 14\.03\.2026/);
+  const limitColors = await page.evaluate(() =>
+    [...document.getElementById("tax-card").shadowRoot.querySelectorAll("[data-limit] .value")].map(
+      (node) => node.style.color.match(/--(\w+)-color/)?.[1] ?? ""
+    )
+  );
+  assert.deepEqual(limitColors, ["error", "warning", ""]);
   const fill_color = await page.evaluate(
     () => document.getElementById("tax-card").shadowRoot.querySelector(".fill").style.background
   );

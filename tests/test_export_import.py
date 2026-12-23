@@ -128,6 +128,7 @@ async def test_export(
         {
             "abfahrt": "2026-01-07 18:00",
             "rueckkehr": "2026-01-08 20:00",
+            "orte": "2026-01-08=Hamburg",
             "notiz": "Messe",
             "erstattet": 0,
         },
@@ -161,16 +162,17 @@ async def test_export(
     assert days[2].split(";")[10] == "ja"
 
     trips = files[2].read_text(encoding="utf-8-sig").splitlines()
-    assert trips[0].startswith("Reise;Abfahrt;Rückkehr;Art;Datum")
+    assert trips[0].startswith("Reise;Abfahrt;Rückkehr;Art;Datum;Ort;Abwesenheit")
     # breakfast after the night by default, nothing reimbursed
     head = "1;2026-01-07 18:00;2026-01-08 20:00;mehrtägig"
     assert trips[1:] == [
-        f"{head};2026-01-07;6,00;14,00;;0,00;0,00;14,00;Messe",
-        f"{head};2026-01-08;20,00;14,00;Frühstück;5,60;0,00;8,40;Messe",
+        f"{head};2026-01-07;;6,00;14,00;;0,00;0,00;14,00;;Messe",
+        f"{head};2026-01-08;Hamburg;20,00;14,00;Frühstück;5,60;0,00;8,40;;Messe",
     ]
 
     tax = files[3].read_text(encoding="utf-8-sig")
     assert "Dienstreisen mehrtägig;1" in tax
+    assert "Tage ohne Pauschale (Dreimonatsfrist abgelaufen);0" in tax
     assert "Verpflegungsmehraufwand absetzbar (€);22,40" in tax
     assert "Bürotage;1" in tax
     assert "Geldwerter Vorteil 0,002 % je Fahrt (€);6,25" in tax
