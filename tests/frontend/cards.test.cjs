@@ -84,7 +84,7 @@ const STATES = {
           text: "Homeoffice ab 08:12?", nachricht: "Laptop im Heimnetz online.",
           antworten: [
             { antwort: "confirm", titel: "Bestätigen (08:12)", eingabe: null },
-            { antwort: "minus_15", titel: "−15 min", eingabe: null },
+            { antwort: "minus_5", titel: "−5 min", eingabe: null },
             { antwort: "time", titel: "Andere Zeit …", eingabe: "8:05" },
             { antwort: "ignore", titel: "Ignorieren", eingabe: null },
           ],

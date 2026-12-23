@@ -184,8 +184,8 @@ respond_suggestion:
           translation_key: answer
           options:
             - confirm
-            - minus_15
-            - plus_15
+            - minus_5
+            - plus_5
             - pause
             - finished
             - stop_now

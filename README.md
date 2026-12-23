@@ -296,7 +296,7 @@ Vorschläge kommen als Benachrichtigung der Companion-App. Die Buttons sind:
 | Button | Wirkung |
 | --- | --- |
 | Bestätigen (08:12) | Stempelt mit der vorgeschlagenen Zeit |
-| −15 min / +15 min | Verschiebt die Zeit; die Benachrichtigung wird aktualisiert |
+| −5 min / +5 min | Verschiebt die Zeit; die Benachrichtigung wird aktualisiert |
 | Andere Zeit … | Freitext: `8:05`, `08.05`, `0805`, `805`, `8` (optional „Uhr“) |
 | Anderer Ort | Gleiche Zeit, anderer Arbeitsort |
 | Pause / Feierabend | Bei Stopp-Vorschlägen (Laptop: beide, Büro-Zone: Pause) |
@@ -651,8 +651,8 @@ Benachrichtigungen.
 | `arbeitszeit_steuer.status` | Heutiger Status als Antwort (Werte des Kurzstatus) und als Benachrichtigung | `benachrichtigen: false` |
 | `arbeitszeit_steuer.create_scripts` | Skripte für die Companion-App in `scripts.yaml` anlegen oder nur zurückgeben | `nur_konfiguration: true` |
 
-Mögliche Antworten für `respond_suggestion`: `confirm`, `minus_15`,
-`plus_15`, `pause`, `finished`, `stop_now`, `no_car`, `ignore`, `homeoffice`,
+Mögliche Antworten für `respond_suggestion`: `confirm`, `minus_5`,
+`plus_5`, `pause`, `finished`, `stop_now`, `no_car`, `ignore`, `homeoffice`,
 `office`, `business_trip`, `other_location`, `cancel` sowie `time` und
 `ranges` mit dem Text im Feld `eingabe` (z. B. `8:05` bzw.
 `8:00-12:00, 12:30-16:45`). Die IDs von Sitzungen und Pausen zeigt die

@@ -341,8 +341,8 @@ const STRINGS = {
 // English button labels of the suggestions (the backend sends German titles)
 const ANSWER_LABELS_EN = {
   confirm: "Confirm",
-  minus_15: "−15 min",
-  plus_15: "+15 min",
+  minus_5: "−5 min",
+  plus_5: "+5 min",
   time: "Other time …",
   other_location: "Other location",
   ignore: "Ignore",

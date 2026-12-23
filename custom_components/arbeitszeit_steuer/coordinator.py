@@ -64,7 +64,7 @@ _LOGGER = logging.getLogger(__name__)
 
 type ArbeitszeitConfigEntry = ConfigEntry[ArbeitszeitCoordinator]
 
-# Stamps may lie a little in the future (e.g. "+15 min" on a suggestion)
+# Stamps may lie a little in the future (e.g. "+5 min" on a suggestion)
 MAX_FUTURE: Final = timedelta(minutes=60)
 # Catch-up of missed day closings is limited to this many days
 MAX_CATCH_UP_DAYS: Final = 400
