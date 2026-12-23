@@ -27,7 +27,7 @@ async def test_cards_are_served(
     await setup_integration()
     urls = [url for url in hass.data[DATA_EXTRA_MODULE_URL].urls if url.startswith(CARDS_URL)]
     assert len(urls) == 1
-    assert "?v=0.6.0-" in urls[0]
+    assert "?v=0.6.1-" in urls[0]
 
     client = await hass_client_no_auth()
     response = await client.get(urls[0])

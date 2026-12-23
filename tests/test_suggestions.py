@@ -120,7 +120,7 @@ async def test_laptop_start_adjust_and_confirm(
     world: None,
     phone: Phone,
 ) -> None:
-    """Flow 1 → 2 of the sketch: +15 min, then confirm."""
+    """Flow 1 → 2 of the sketch: +5 min, then confirm."""
     entry = await setup_integration(at="2026-03-02T08:00:00+01:00", **OPTIONS)
     coordinator = entry.runtime_data
     await _laptop(hass, freezer, "home", _at(8, 12), 2)
@@ -128,8 +128,8 @@ async def test_laptop_start_adjust_and_confirm(
     assert phone.last["message"] == "Laptop im Heimnetz online, du bist zu Hause."
     assert phone.buttons() == [
         "Bestätigen (08:12)",
-        "−15 min",
-        "+15 min",
+        "−5 min",
+        "+5 min",
         "Andere Zeit …",
         "Anderer Ort",
         "Ignorieren",
@@ -137,11 +137,11 @@ async def test_laptop_start_adjust_and_confirm(
     assert phone.last["data"]["url"] == "/arbeitszeit-steuer/0"
     assert coordinator.data.open_suggestions == 1
 
-    await phone.press("+15 min")
-    assert phone.last["title"] == "Homeoffice ab 08:27?"
+    await phone.press("+5 min")
+    assert phone.last["title"] == "Homeoffice ab 08:17?"
     assert phone.last["message"] == "Angepasst. Ereignis war: Laptop online um 08:12."
-    await phone.press("Bestätigen (08:27)")
-    assert coordinator.open_session.start == _at(8, 27)
+    await phone.press("Bestätigen (08:17)")
+    assert coordinator.open_session.start == _at(8, 17)
     assert coordinator.open_session.source == Source.LAPTOP
     assert coordinator.data.open_suggestions == 0
     assert phone.cleared()
@@ -327,8 +327,8 @@ async def test_location_change_without_buttons_away_then_home(
     assert phone.last["title"] == "Feierabend um 16:45?"
     assert phone.buttons() == [
         "Bestätigen (16:45)",
-        "−15 min",
-        "+15 min",
+        "−5 min",
+        "+5 min",
         "Andere Zeit …",
         "Pause",
         "Ignorieren",
@@ -376,8 +376,8 @@ async def test_business_trip(
     assert phone.last["title"] == "Dienstreise beendet um 19:20?"
     assert phone.last["message"] == "Home-Zone um 19:20 erreicht."
     assert phone.buttons()[-1] == "Ignorieren"
-    await phone.press("−15 min")
-    await phone.press("Bestätigen (19:05)")
+    await phone.press("−5 min")
+    await phone.press("Bestätigen (19:15)")
     assert coordinator.open_session is None
     assert coordinator.data.today.day_type == DayType.BUSINESS_TRIP
 
@@ -637,12 +637,22 @@ async def test_card_answers_via_service(
     assert item["nachricht"]
     assert [(a["antwort"], a["titel"], a["eingabe"]) for a in item["antworten"]] == [
         ("confirm", "Bestätigen (08:12)", None),
-        ("minus_15", "−15 min", None),
-        ("plus_15", "+15 min", None),
+        ("minus_5", "−5 min", None),
+        ("plus_5", "+5 min", None),
         ("time", "Andere Zeit …", "8:05"),
         ("other_location", "Anderer Ort", None),
         ("ignore", "Ignorieren", None),
     ]
+
+    # the 15 minute answers of older automations keep their meaning
+    for answer, minute in (("minus_5", 7), ("plus_5", 12), ("plus_15", 27), ("minus_15", 12)):
+        await hass.services.async_call(
+            DOMAIN,
+            "respond_suggestion",
+            {"vorschlag_id": item["id"], "antwort": answer},
+            blocking=True,
+        )
+        assert coordinator.assistant.get(item["id"]).proposed_at == _at(8, minute)
 
     # other location → the card shows the locations
     await hass.services.async_call(

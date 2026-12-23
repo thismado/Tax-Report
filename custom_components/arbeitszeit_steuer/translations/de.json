@@ -367,8 +367,8 @@
     "answer": {
       "options": {
         "confirm": "Bestätigen",
-        "minus_15": "−15 min",
-        "plus_15": "+15 min",
+        "minus_5": "−5 min",
+        "plus_5": "+5 min",
         "pause": "Pause",
         "finished": "Feierabend",
         "stop_now": "Jetzt beenden",

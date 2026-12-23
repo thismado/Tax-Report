@@ -50,8 +50,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Answers (service values; notification buttons map to them)
 ANSWER_CONFIRM: Final = "confirm"
-ANSWER_MINUS: Final = "minus_15"
-ANSWER_PLUS: Final = "plus_15"
+ANSWER_MINUS: Final = "minus_5"
+ANSWER_PLUS: Final = "plus_5"
 ANSWER_PAUSE: Final = "pause"
 ANSWER_FINISHED: Final = "finished"
 ANSWER_STOP_NOW: Final = "stop_now"
@@ -63,10 +63,18 @@ ANSWER_OTHER_LOCATION: Final = "other_location"
 ANSWER_CANCEL: Final = "cancel"
 ANSWER_RANGES: Final = "ranges"
 
+# Minutes a suggested time moves per answer. The 15 minute answers are no longer
+# offered, but existing automations may still send them to the service.
+SHIFT_MINUTES: Final = {
+    ANSWER_MINUS: -5,
+    ANSWER_PLUS: 5,
+    "minus_15": -15,
+    "plus_15": 15,
+}
+
 ANSWERS: Final = (
     ANSWER_CONFIRM,
-    ANSWER_MINUS,
-    ANSWER_PLUS,
+    *SHIFT_MINUTES,
     ANSWER_PAUSE,
     ANSWER_FINISHED,
     ANSWER_STOP_NOW,
@@ -355,8 +363,8 @@ class SuggestionAssistant:
     def _adjust(self, s: Suggestion) -> list[dict[str, Any]]:
         return [
             self._action(s, ANSWER_CONFIRM, f"Bestätigen ({clock(s.proposed_at)})"),
-            self._action(s, ANSWER_MINUS, "−15 min"),
-            self._action(s, ANSWER_PLUS, "+15 min"),
+            self._action(s, ANSWER_MINUS, "−5 min"),
+            self._action(s, ANSWER_PLUS, "+5 min"),
             self._action(s, ANSWER_TIME, "Andere Zeit …", text_input="8:05"),
         ]
 
@@ -377,6 +385,14 @@ class SuggestionAssistant:
     def describe(self, s: Suggestion) -> str:
         """Short text of a suggestion (title of the notification)."""
         return self.content(s)[0]
+
+    def plain_title(self, s: Suggestion) -> str:
+        """What was suggested, without the state of the notification.
+
+        For past suggestions: no reminder prefix, no reply error and no
+        reference to the session that is running now.
+        """
+        return self._main_title(s, None)
 
     def card_content(self, s: Suggestion) -> dict[str, Any]:
         """Message and answers of a suggestion for the suggestions card."""
@@ -695,12 +711,11 @@ class SuggestionAssistant:
         reply_text: str | None = None,
     ) -> None:
         """Handle an answer to a suggestion."""
-        if answer in (ANSWER_MINUS, ANSWER_PLUS) and s.kind in (
+        if answer in SHIFT_MINUTES and s.kind in (
             SuggestionKind.START,
             SuggestionKind.STOP,
         ):
-            delta = timedelta(minutes=-15 if answer == ANSWER_MINUS else 15)
-            s.proposed_at = s.proposed_at + delta
+            s.proposed_at += timedelta(minutes=SHIFT_MINUTES[answer])
             s.awaiting = None
             await self._async_notify(s)
             return
