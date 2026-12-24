@@ -69,6 +69,17 @@ DEFAULT_TAX_PARAMETERS: dict[int, TaxYearParameters] = {
         single_trip_percent=0.002,
         single_trip_max_trips=180,
     ),
+    # Same rates as 2026 (checked in December 2026)
+    2027: TaxYearParameters(
+        year=2027,
+        home_office_rate=6.0,
+        home_office_max_days=210,
+        commute_rate_first_20_km=0.38,
+        commute_rate_from_21_km=0.38,
+        flat_rate_percent=0.03,
+        single_trip_percent=0.002,
+        single_trip_max_trips=180,
+    ),
 }
 
 OVERRIDABLE_FIELDS: tuple[str, ...] = (
