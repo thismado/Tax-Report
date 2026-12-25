@@ -38,6 +38,10 @@ EMPTY_STATE: dict[str, Any] = {
     "dashboard_created": False,
     # version of the cards module the user was asked to reload the page for
     "cards_version": None,
+    # Excel imports, newest last: ids of the written and replaced entries (undo)
+    "imports": [],
+    # assignments made by the user: header → role, label → location
+    "import_assignments": {"columns": {}, "locations": {}},
 }
 
 

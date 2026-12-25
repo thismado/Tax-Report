@@ -14,6 +14,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "file_upload",
     "frontend",
     "http",
     "websocket_api"
@@ -24,5 +25,5 @@
   "issue_tracker": "https://github.com/thismado/Tax-Report/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.7.1"
+  "version": "0.8.0"
 }

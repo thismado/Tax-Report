@@ -226,6 +226,10 @@ class Ledger:
         entry = self._entries.get(trip_id) if trip_id else None
         return entry if isinstance(entry, TripEntry) else None
 
+    def has_trip(self, day: date) -> bool:
+        """Whether a business trip (also the one in progress) touches ``day``."""
+        return self._trip_id(day) is not None
+
     def set_open_trip(self, trip_id: str | None, start: datetime | None) -> set[date]:
         """Register the trip in progress (``None``: none); returns the affected days."""
         old = self._open_trip
@@ -313,8 +317,12 @@ class Ledger:
         return sorted(items, key=lambda e: e.at)
 
     def closing(self, day: date) -> DayClosingEntry | None:
-        """Latest closing record of a day."""
-        closings = [e for e in self._by_day.get(day, ()) if isinstance(e, DayClosingEntry)]
+        """Latest closing record of a day (an undone import voids its closings)."""
+        closings = [
+            e
+            for e in self._by_day.get(day, ())
+            if isinstance(e, DayClosingEntry) and e.id not in self._voided
+        ]
         return max(closings, key=lambda e: e.revision) if closings else None
 
     # ------------------------------------------------------------------

@@ -17,16 +17,33 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, Location
 from .coordinator import ArbeitszeitConfigEntry, ArbeitszeitCoordinator
 from .entity import DEVICE_TAX_CURRENT, DEVICE_TAX_PREVIOUS
+from .excel_import import (
+    SKIP,
+    ExcelImportError,
+    Request,
+    async_apply,
+    async_open_upload,
+    async_undo,
+    get_upload,
+    history,
+    preview,
+)
 from .ledger import Span, target_for_day
+from .logic.timesheet import Role
 from .logic.travel import local_dates
 from .models import BreakEntry, TripEntry
 
 WS_ENTITIES = f"{DOMAIN}/entities"
 WS_SUBSCRIBE_ENTITIES = f"{DOMAIN}/subscribe_entities"
 WS_DAY = f"{DOMAIN}/day"
+WS_IMPORT_OPEN = f"{DOMAIN}/import_open"
+WS_IMPORT_PREVIEW = f"{DOMAIN}/import_preview"
+WS_IMPORT_APPLY = f"{DOMAIN}/import_apply"
+WS_IMPORT_UNDO = f"{DOMAIN}/import_undo"
+WS_IMPORT_LIST = f"{DOMAIN}/import_list"
 
 _TAX_DEVICES = (DEVICE_TAX_CURRENT, DEVICE_TAX_PREVIOUS)
 
@@ -36,7 +53,15 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     """Register the WebSocket commands."""
     websocket_api.async_register_command(hass, ws_entities)
     websocket_api.async_register_command(hass, ws_subscribe_entities)
-    websocket_api.async_register_command(hass, ws_day)
+    for command in (
+        ws_day,
+        ws_import_open,
+        ws_import_preview,
+        ws_import_apply,
+        ws_import_undo,
+        ws_import_list,
+    ):
+        websocket_api.async_register_command(hass, command)
 
 
 def _entry(hass: HomeAssistant) -> ArbeitszeitConfigEntry | None:
@@ -258,3 +283,135 @@ def ws_day(
 
 def _break_sort(entry: BreakEntry) -> tuple[int, str]:
     return (0, entry.start.isoformat()) if entry.start else (1, entry.created.isoformat())
+
+
+# ---------------------------------------------------------------------------
+# Excel import
+# ---------------------------------------------------------------------------
+_REQUEST_SCHEMA = {
+    vol.Optional("sheet"): cv.positive_int,
+    vol.Optional("header_row"): cv.positive_int,  # 0: the table has no header
+    vol.Optional("columns"): {
+        vol.Coerce(int): vol.Any(None, vol.All(str, vol.Coerce(Role))),
+    },
+    vol.Optional("locations"): {str: vol.Any(None, vol.In([SKIP, *(x.value for x in Location)]))},
+}
+
+
+def _request(msg: dict[str, Any]) -> Request:
+    return Request(
+        sheet=msg.get("sheet"),
+        header_row=msg.get("header_row"),
+        columns=msg.get("columns"),
+        locations=msg.get("locations") or {},
+    )
+
+
+def _coordinator(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> ArbeitszeitCoordinator | None:
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_loaded", "The integration is not loaded.")
+        return None
+    return entry.runtime_data
+
+
+def _import_error(
+    connection: websocket_api.ActiveConnection, msg: dict[str, Any], err: ExcelImportError
+) -> None:
+    connection.send_error(msg["id"], err.code, f"Excel import: {err.code}")
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_IMPORT_OPEN,
+        vol.Required("file_id"): str,
+        vol.Required("name"): vol.All(str, vol.Length(max=255)),
+    }
+)
+@websocket_api.async_response
+async def ws_import_open(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Read an uploaded Excel file and return the preview."""
+    if (coordinator := _coordinator(hass, connection, msg)) is None:
+        return
+    try:
+        upload = await async_open_upload(hass, msg["file_id"], msg["name"])
+        result = preview(coordinator, upload, Request())
+    except ExcelImportError as err:
+        _import_error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_IMPORT_PREVIEW, vol.Required("upload_id"): str, **_REQUEST_SCHEMA}
+)
+@callback
+def ws_import_preview(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Preview with changed assignments."""
+    if (coordinator := _coordinator(hass, connection, msg)) is None:
+        return
+    try:
+        result = preview(coordinator, get_upload(hass, msg["upload_id"]), _request(msg))
+    except ExcelImportError as err:
+        _import_error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_IMPORT_APPLY,
+        vol.Required("upload_id"): str,
+        **_REQUEST_SCHEMA,
+        vol.Optional("replace", default=list): [cv.date],
+    }
+)
+@websocket_api.async_response
+async def ws_import_apply(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Write the previewed times; conflicts only for the days in ``replace``."""
+    if (coordinator := _coordinator(hass, connection, msg)) is None:
+        return
+    try:
+        upload = get_upload(hass, msg["upload_id"])
+        result = await async_apply(coordinator, upload, _request(msg), set(msg["replace"]))
+    except ExcelImportError as err:
+        _import_error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_IMPORT_UNDO, vol.Required("import_id"): str}
+)
+@websocket_api.async_response
+async def ws_import_undo(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Take back a whole import."""
+    if (coordinator := _coordinator(hass, connection, msg)) is None:
+        return
+    try:
+        result = await async_undo(coordinator, msg["import_id"])
+    except ExcelImportError as err:
+        _import_error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_IMPORT_LIST})
+@callback
+def ws_import_list(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Earlier imports, newest first."""
+    if (coordinator := _coordinator(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], {"imports": history(coordinator)})
