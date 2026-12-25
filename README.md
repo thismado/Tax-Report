@@ -91,8 +91,9 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
   Textzeilen für Widgets und Komplikationen.
 - **Automationen**: Heizung, Licht oder ein Zuhause-Modus können dem
   Arbeitsstatus folgen; [Beispiele zum Kopieren](docs/automationen.md).
-- **Export** als CSV (Numbers/Excel) und **Import** der CSV-Dateien des alten
-  YAML-Pakets.
+- **Export** als CSV (Numbers/Excel) und **Import** von Arbeitszeiten aus
+  **Excel-Dateien** mit Vorschau und Rückgängig, dazu die CSV-Dateien des
+  alten YAML-Pakets.
 - Append-only-Journal: Korrekturen überschreiben nichts, das Original bleibt
   nachvollziehbar.
 
@@ -426,7 +427,7 @@ eintragen. Unter „Karte hinzufügen“ findest du sie als „Arbeitszeit: …�
 | --- | --- | --- |
 | `custom:arbeitszeit-steuer-status-card` | Eingestempelt seit, Netto heute, „Soll erreicht“, Saldo Woche, Sitzungen, Dienstwagen-Ankunft, Tagestyp mit „Ändern“; Buttons Homeoffice, Büro, Dienstreise, Feierabend sowie Urlaub, Krank, Frei | `title`, `show_buttons: false` |
 | `custom:arbeitszeit-steuer-suggestions-card` | Offene Vorschläge mit denselben Antworten wie die Benachrichtigung, inkl. „Andere Zeit …“ und „Zeiten korrigieren …“; ohne Vorschlag unsichtbar | `title`, `show_empty: true` |
-| `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen; an Reisetagen die **Dienstreise** mit Pauschale des Tages, bearbeiten (Mahlzeiten und Ort je Tag, Erstattung) oder nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen) und **Export** | `title`, `tab: day_type` |
+| `custom:arbeitszeit-steuer-correction-card` | Reiter **Sitzungen**: Tag wählen, Sitzungen und Pausen bearbeiten ✎ oder entfernen 🗑 (mit Rückfrage und Begründung), laufende Sitzung **verwerfen**, Sitzung oder Pause nachtragen; an Reisetagen die **Dienstreise** mit Pauschale des Tages, bearbeiten (Mahlzeiten und Ort je Tag, Erstattung) oder nachtragen. Reiter **Tagestyp** (inkl. Dienstwagen), **Export** und **Import** (Excel, siehe [Import aus Excel](#import-aus-excel)) | `title`, `tab: day_type` (auch `export`, `import`) |
 | `custom:arbeitszeit-steuer-tax-card` | 180-Fahrten-Anzeige (grün unter 150, gelb ab 150, rot ab 180), Tage und Beträge, Dienstreisen mit Verpflegungspauschalen, Kürzung, Erstattung und absetzbarem Betrag, laufende Dreimonatsfristen je Ort, Hinweis „keine Steuerberatung“ | `year: current` oder `previous`, `warning: 150` |
 | `custom:arbeitszeit-steuer-settings-card` | Alle Einstellungen: häufige oben, darunter Kacheln je Abschnitt mit Bearbeiten (siehe [Einstellungen im Dashboard](#einstellungen-im-dashboard)) | `title` |
 | `custom:arbeitszeit-steuer-entity-card` | Hülle für jede Standardkarte mit `@schlüssel` statt Entity-ID | `card: {…}` |
@@ -771,7 +772,54 @@ automation:
 Format: Semikolon, Dezimalkomma, UTF-8 mit BOM. Numbers und Excel öffnen die
 Dateien direkt.
 
-**Import** (`import_csv`) liest die CSV-Dateien des YAML-Pakets aus
+### Import aus Excel
+
+Im Dashboard: Korrektur-Karte → Reiter **Import** → „Excel-Datei wählen“.
+Gespeichert wird erst, wenn du die Vorschau bestätigst.
+
+**Welche Tabellen gehen?** `.xlsx`-Dateien (auch `.xlsm`) mit Überschriften,
+in einer dieser Formen:
+
+| Form | Beispiel |
+| --- | --- |
+| Eine Zeile je Sitzung | `Datum`, `Beginn`, `Ende`, dazu nach Wunsch `Pause`, `Ort`, `Notiz` |
+| Eine Zeile je Stempelung | eine Spalte mit „Start“/„Ende“ (oder „Kommen“/„Gehen“), `Datum und Zeit`, `Ort` |
+
+- **Spalten** erkennt die Integration an deutschen und englischen
+  Überschriften, Start/Ende-Spalten und das Datum auch am Inhalt. Was sie
+  nicht erkennt, ordnest du einmal zu; mit dem Import merkt sie es sich.
+  Andere Spalten wie Soll und Ist bleiben unbeachtet.
+- **Orte** ordnet sie Homeoffice, Büro und Dienstreise zu („Auswärts“ und
+  „Kunde“ gelten als Dienstreise). Du kannst jede Zuordnung ändern oder
+  Einträge mit einem bestimmten Ort auslassen.
+- **Alte `.xls`-Dateien** und Dateien mit Kennwort speicherst du vorher als
+  „Excel-Arbeitsmappe (.xlsx)“ ohne Kennwort.
+
+**Die Vorschau** zeigt neue und schon vorhandene Tage, Tage mit anderen
+Zeiten und Zeilen, die sich nicht lesen lassen, etwa einen Start ohne Ende.
+
+- Vorhandene Zeiten bleiben, außer du wählst beim Tag **„durch Excel
+  ersetzen“**. Dann ersetzt die Datei alle Sitzungen des Tages, und seine
+  Pausen, wenn die Datei eine Pausenspalte hat.
+- Dieselbe Datei kannst du mehrmals importieren; vorhandene Sitzungen werden
+  übersprungen.
+- Zeiten in der Zukunft und eine laufende Sitzung lässt der Import aus.
+- Von Dienstreisen kommt nur die Arbeitszeit. Für die Verpflegungspauschale
+  fehlen Abfahrt und Rückkehr; die Vorschau nennt diese Tage zum Nachtragen.
+- Der gesetzliche Pausenabzug der Integration gilt auch für importierte Tage.
+  Die Nettozeit kann deshalb von der Ist-Spalte der Datei abweichen.
+- **Saldo und Steuerwerte** der importierten Tage ändern sich rückwirkend.
+
+**Rückgängig:** Unter „Letzte Importe“ nimmst du einen Import als Ganzes
+zurück. Ersetzte Zeiten kommen wieder; was du nach dem Import selbst
+geändert hast, bleibt.
+
+Die Datei wird nur zum Lesen hochgeladen und danach gelöscht. Größen: bis
+10 MB und 20.000 Zeilen.
+
+### Import der alten CSV-Dateien
+
+Der Dienst `import_csv` liest die CSV-Dateien des YAML-Pakets aus
 `/config/arbeitszeit_steuer/import/`. Das Format wird erkannt:
 
 - Sitzungen `Datum;Start;Ende;Minuten;Ort`. Ist das Ende vor dem Start,
@@ -789,7 +837,8 @@ werden gemeldet. Ein absoluter Pfad funktioniert nur, wenn er unter
   (append-only). Korrekturen sind neue Einträge mit Verweis auf das
   Original.
 - `/.storage/arbeitszeit_steuer.state`: laufende Sitzung, offene Vorschläge,
-  letzter abgeschlossener Tag, ob das Dashboard angelegt wurde.
+  letzter abgeschlossener Tag, ob das Dashboard angelegt wurde, die letzten
+  20 Excel-Importe (für „Rückgängig“) und gemerkte Zuordnungen.
 - Das Dashboard speichert Home Assistant wie jedes andere
   (`/.storage/lovelace.…`).
 - **Tagesabschluss** um 23:55 Uhr. War Home Assistant aus, werden fehlende
@@ -844,7 +893,9 @@ Karten prüft ein Browser-Test mit nachgebildetem `hass`-Objekt (Deutsch,
 Englisch, umbenannte Entität, Einstellungen nur lesend). Die Daten der
 Einstellungskarte stammen aus dem Backend; nach Änderungen an Optionen oder
 Übersetzungen erzeugt `UPDATE_FIXTURES=1 pytest tests/test_settings_page.py`
-die Datei `tests/frontend/settings.json` neu.
+die Datei `tests/frontend/settings.json` neu. Für den Excel-Import gilt
+dasselbe mit `tests/test_excel_import.py` und `tests/frontend/import.json`;
+Testdateien enthalten nur erfundene Zeiten.
 
 ## Lizenz
 

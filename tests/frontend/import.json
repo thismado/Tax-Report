@@ -1,0 +1,454 @@
+{
+ "open": {
+  "upload_id": "upload1",
+  "name": "Zeiten 2026.xlsx",
+  "sheets": [
+   "T0"
+  ],
+  "sheet": 0,
+  "header_row": 2,
+  "events": true,
+  "columns": [
+   {
+    "index": 0,
+    "letter": "A",
+    "header": "Kommend/Gehend",
+    "example": "Start",
+    "role": "kind"
+   },
+   {
+    "index": 1,
+    "letter": "B",
+    "header": "Datum und Zeit",
+    "example": "12.01.2026 08:12",
+    "role": "date"
+   },
+   {
+    "index": 2,
+    "letter": "C",
+    "header": "Ort",
+    "example": "Homeoffice",
+    "role": "location"
+   },
+   {
+    "index": 3,
+    "letter": "D",
+    "header": "Soll",
+    "example": "12.01.2026 16:42",
+    "role": null
+   },
+   {
+    "index": 4,
+    "letter": "E",
+    "header": "Ist",
+    "example": "08:06",
+    "role": null
+   }
+  ],
+  "missing": [],
+  "labels": [
+   {
+    "label": "Homeoffice",
+    "count": 3,
+    "location": "homeoffice"
+   },
+   {
+    "label": "Auswärts",
+    "count": 1,
+    "location": "business_trip"
+   },
+   {
+    "label": "Büro",
+    "count": 1,
+    "location": "office"
+   }
+  ],
+  "days": [
+   {
+    "date": "2026-01-12",
+    "status": "conflict",
+    "trip_missing": false,
+    "sessions": [
+     {
+      "start": "08:12",
+      "end": "16:48",
+      "location": "homeoffice",
+      "break": 0,
+      "new": true,
+      "row": 3
+     }
+    ],
+    "existing": [
+     {
+      "start": "09:00",
+      "end": "17:00",
+      "location": "homeoffice"
+     }
+    ]
+   },
+   {
+    "date": "2026-01-13",
+    "status": "new",
+    "trip_missing": true,
+    "sessions": [
+     {
+      "start": "06:30",
+      "end": "17:40",
+      "location": "business_trip",
+      "break": 0,
+      "new": true,
+      "row": 5
+     }
+    ],
+    "existing": []
+   },
+   {
+    "date": "2026-01-14",
+    "status": "new",
+    "trip_missing": false,
+    "sessions": [
+     {
+      "start": "09:05",
+      "end": "11:50",
+      "location": "office",
+      "break": 0,
+      "new": true,
+      "row": 7
+     },
+     {
+      "start": "13:20",
+      "end": "17:10",
+      "location": "homeoffice",
+      "break": 0,
+      "new": true,
+      "row": 9
+     }
+    ],
+    "existing": []
+   },
+   {
+    "date": "2026-01-15",
+    "status": "new",
+    "trip_missing": false,
+    "sessions": [
+     {
+      "start": "13:02",
+      "end": "18:33",
+      "location": "homeoffice",
+      "break": 0,
+      "new": true,
+      "row": 12
+     }
+    ],
+    "existing": []
+   }
+  ],
+  "issues": [
+   {
+    "code": "missing_end",
+    "row": 11,
+    "date": "2026-01-15",
+    "text": "08:41"
+   }
+  ],
+  "future": 0,
+  "skipped": 0,
+  "unassigned": 0,
+  "without_times": 0,
+  "repeated": 0
+ },
+ "apply": {
+  "import": {
+   "id": "import1",
+   "file": "Zeiten 2026.xlsx",
+   "at": "2026-03-02T07:00:00+00:00",
+   "first": "2026-01-12",
+   "last": "2026-01-15",
+   "days": 4,
+   "sessions": 5,
+   "replaced": 1,
+   "undone": null
+  }
+ },
+ "after": {
+  "upload_id": "upload1",
+  "name": "Zeiten 2026.xlsx",
+  "sheets": [
+   "T0"
+  ],
+  "sheet": 0,
+  "header_row": 2,
+  "events": true,
+  "columns": [
+   {
+    "index": 0,
+    "letter": "A",
+    "header": "Kommend/Gehend",
+    "example": "Start",
+    "role": "kind"
+   },
+   {
+    "index": 1,
+    "letter": "B",
+    "header": "Datum und Zeit",
+    "example": "12.01.2026 08:12",
+    "role": "date"
+   },
+   {
+    "index": 2,
+    "letter": "C",
+    "header": "Ort",
+    "example": "Homeoffice",
+    "role": "location"
+   },
+   {
+    "index": 3,
+    "letter": "D",
+    "header": "Soll",
+    "example": "12.01.2026 16:42",
+    "role": null
+   },
+   {
+    "index": 4,
+    "letter": "E",
+    "header": "Ist",
+    "example": "08:06",
+    "role": null
+   }
+  ],
+  "missing": [],
+  "labels": [
+   {
+    "label": "Homeoffice",
+    "count": 3,
+    "location": "homeoffice"
+   },
+   {
+    "label": "Auswärts",
+    "count": 1,
+    "location": "business_trip"
+   },
+   {
+    "label": "Büro",
+    "count": 1,
+    "location": "office"
+   }
+  ],
+  "days": [
+   {
+    "date": "2026-01-12",
+    "status": "existing",
+    "trip_missing": false,
+    "sessions": [
+     {
+      "start": "08:12",
+      "end": "16:48",
+      "location": "homeoffice",
+      "break": 0,
+      "new": false,
+      "row": 3
+     }
+    ],
+    "existing": [
+     {
+      "start": "08:12",
+      "end": "16:48",
+      "location": "homeoffice"
+     }
+    ]
+   },
+   {
+    "date": "2026-01-13",
+    "status": "existing",
+    "trip_missing": true,
+    "sessions": [
+     {
+      "start": "06:30",
+      "end": "17:40",
+      "location": "business_trip",
+      "break": 0,
+      "new": false,
+      "row": 5
+     }
+    ],
+    "existing": [
+     {
+      "start": "06:30",
+      "end": "17:40",
+      "location": "business_trip"
+     }
+    ]
+   },
+   {
+    "date": "2026-01-14",
+    "status": "existing",
+    "trip_missing": false,
+    "sessions": [
+     {
+      "start": "09:05",
+      "end": "11:50",
+      "location": "office",
+      "break": 0,
+      "new": false,
+      "row": 7
+     },
+     {
+      "start": "13:20",
+      "end": "17:10",
+      "location": "homeoffice",
+      "break": 0,
+      "new": false,
+      "row": 9
+     }
+    ],
+    "existing": [
+     {
+      "start": "09:05",
+      "end": "11:50",
+      "location": "office"
+     },
+     {
+      "start": "13:20",
+      "end": "17:10",
+      "location": "homeoffice"
+     }
+    ]
+   },
+   {
+    "date": "2026-01-15",
+    "status": "existing",
+    "trip_missing": false,
+    "sessions": [
+     {
+      "start": "13:02",
+      "end": "18:33",
+      "location": "homeoffice",
+      "break": 0,
+      "new": false,
+      "row": 12
+     }
+    ],
+    "existing": [
+     {
+      "start": "13:02",
+      "end": "18:33",
+      "location": "homeoffice"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "code": "missing_end",
+    "row": 11,
+    "date": "2026-01-15",
+    "text": "08:41"
+   }
+  ],
+  "future": 0,
+  "skipped": 0,
+  "unassigned": 0,
+  "without_times": 0,
+  "repeated": 0
+ },
+ "list": {
+  "imports": [
+   {
+    "id": "import1",
+    "file": "Zeiten 2026.xlsx",
+    "at": "2026-03-02T07:00:00+00:00",
+    "first": "2026-01-12",
+    "last": "2026-01-15",
+    "days": 4,
+    "sessions": 5,
+    "replaced": 1,
+    "undone": null
+   }
+  ]
+ },
+ "unknown": {
+  "upload_id": "upload2",
+  "name": "Zeiten 2026.xlsx",
+  "sheets": [
+   "T0",
+   "T1"
+  ],
+  "sheet": 0,
+  "header_row": null,
+  "events": false,
+  "columns": [
+   {
+    "index": 0,
+    "letter": "A",
+    "header": null,
+    "example": "Deckblatt",
+    "role": null
+   }
+  ],
+  "missing": [
+   "start",
+   "end"
+  ],
+  "labels": [],
+  "days": [],
+  "issues": [],
+  "future": 0,
+  "skipped": 0,
+  "unassigned": 0,
+  "without_times": 0,
+  "repeated": 0
+ },
+ "unknown_sheet": {
+  "upload_id": "upload2",
+  "name": "Zeiten 2026.xlsx",
+  "sheets": [
+   "T0",
+   "T1"
+  ],
+  "sheet": 1,
+  "header_row": 1,
+  "events": false,
+  "columns": [
+   {
+    "index": 0,
+    "letter": "A",
+    "header": "Wann",
+    "example": "02.02.2026",
+    "role": "date"
+   },
+   {
+    "index": 1,
+    "letter": "B",
+    "header": "Los",
+    "example": "08:00",
+    "role": null
+   },
+   {
+    "index": 2,
+    "letter": "C",
+    "header": "Fertig",
+    "example": "12:00",
+    "role": null
+   },
+   {
+    "index": 3,
+    "letter": "D",
+    "header": "Wo",
+    "example": "Halle 3",
+    "role": null
+   }
+  ],
+  "missing": [
+   "start",
+   "end"
+  ],
+  "labels": [],
+  "days": [],
+  "issues": [],
+  "future": 0,
+  "skipped": 0,
+  "unassigned": 0,
+  "without_times": 0,
+  "repeated": 0
+ }
+}

@@ -8,7 +8,7 @@
  * Renamed entity ids, other names, areas or languages keep working.
  */
 
-const VERSION = "0.7.1";
+const VERSION = "0.8.0";
 const DOMAIN = "arbeitszeit_steuer";
 const LOCATIONS = ["homeoffice", "office", "business_trip"];
 const DAY_TYPES = ["homeoffice", "office", "business_trip", "vacation", "sick", "free"];
@@ -61,6 +61,7 @@ const STRINGS = {
     tab_sessions: "Sitzungen",
     tab_day_type: "Tagestyp",
     tab_export: "Export",
+    tab_import: "Import",
     date: "Datum",
     start: "Start",
     end: "Ende",
@@ -95,6 +96,88 @@ const STRINGS = {
     to: "Bis",
     export: "Exportieren",
     exported: "Gespeichert:",
+    imp_intro:
+      "Arbeitszeiten aus einer Excel-Datei (.xlsx) übernehmen. Vor dem Speichern siehst du eine Vorschau.",
+    imp_choose: "Excel-Datei wählen",
+    imp_other_file: "Andere Datei",
+    imp_reading: "Datei wird gelesen …",
+    imp_sheet: "Tabellenblatt",
+    imp_columns: "Spalten",
+    imp_columns_missing: "Bitte ordne diese Spalten zu: {roles}. Das merkt sich die Integration.",
+    imp_header_row: "Zeile mit den Überschriften (0 = keine)",
+    imp_column: "Spalte {letter}",
+    imp_example: "z. B. {value}",
+    imp_role_: "nicht verwenden",
+    imp_role_kind: "Start oder Ende",
+    imp_role_date: "Datum (auch mit Uhrzeit)",
+    imp_role_time: "Uhrzeit",
+    imp_role_start: "Beginn",
+    imp_role_end: "Ende",
+    imp_role_break: "Pause",
+    imp_role_location: "Ort",
+    imp_role_note: "Notiz",
+    imp_places: "Orte",
+    imp_place_none: "ohne Angabe",
+    imp_place_choose: "bitte wählen",
+    imp_place_skip: "nicht importieren",
+    imp_preview: "Vorschau",
+    imp_nothing: "Keine Arbeitszeiten gefunden. Prüfe das Tabellenblatt und die Spalten.",
+    imp_n_new: "Neue Tage",
+    imp_n_existing: "Schon vorhanden",
+    imp_n_conflict: "Mit anderen Zeiten vorhanden",
+    imp_n_running: "Läuft gerade, wird ausgelassen",
+    imp_n_issues: "Nicht lesbare Zeilen",
+    imp_n_unassigned: "Sitzungen ohne zugeordneten Ort",
+    imp_n_skipped: "Sitzungen ausgelassen (Ort)",
+    imp_n_future: "Sitzungen in der Zukunft, werden ausgelassen",
+    imp_n_without_times: "Zeilen ohne Uhrzeiten",
+    imp_n_repeated: "Doppelte Zeilen",
+    imp_conflicts_hint: "Diese Tage bleiben, wie sie sind, außer du ersetzt sie durch die Excel-Zeiten.",
+    imp_replace: "durch Excel ersetzen",
+    imp_replace_all: "alle ersetzen",
+    imp_existing_times: "Vorhanden",
+    imp_file_times: "Excel",
+    imp_issues_hint: "Diese Zeilen werden nicht übernommen. Tippe auf den Tag, um die Zeit nachzutragen.",
+    imp_row: "Zeile {row}",
+    imp_issue_missing_start: "Ende {text} ohne Start",
+    imp_issue_missing_end: "Start {text} ohne Ende",
+    imp_issue_no_date: "kein Datum erkannt {text}",
+    imp_issue_bad_time: "Uhrzeit nicht lesbar: {text}",
+    imp_issue_unknown_kind: "weder Start noch Ende: {text}",
+    imp_issue_too_long: "Ende vor dem Beginn oder zu lang: {text}",
+    imp_issue_empty: "Beginn und Ende sind gleich: {text}",
+    imp_issue_overlap: "überschneidet eine andere Zeile: {text}",
+    imp_issue_bad_break: "Pause nicht lesbar oder zu lang: {text}",
+    imp_trips: "Dienstreisen",
+    imp_trips_hint:
+      "Übernommen wird nur die Arbeitszeit. Für die Verpflegungspauschale fehlen Abfahrt und Rückkehr: Tippe auf den Tag, um die Reise nachzutragen.",
+    imp_all_days: "Alle Tage",
+    imp_status_new: "neu",
+    imp_status_existing: "vorhanden",
+    imp_status_conflict: "abweichend",
+    imp_status_running: "läuft",
+    imp_retroactive: "Der Import ändert Saldo und Steuerwerte dieser Tage rückwirkend.",
+    imp_apply: "Importieren (Tage: {n})",
+    imp_done: "Importiert. Tage: {days}, Sitzungen: {sessions}.",
+    imp_done_replaced: "Ersetzte Sitzungen: {n}.",
+    imp_undo: "Rückgängig",
+    imp_undo_confirm:
+      "Import „{file}“ zurücknehmen? Die importierten Zeiten werden entfernt, ersetzte wiederhergestellt.",
+    imp_undone: "Zurückgenommen. Entfernte Sitzungen: {removed}, wiederhergestellt: {restored}.",
+    imp_undone_changed: "Seit dem Import geändert und nicht entfernt: {n}.",
+    imp_undone_blocked: "Nicht wiederhergestellt, weil die Zeit belegt ist: {n}.",
+    imp_history: "Letzte Importe",
+    imp_history_item: "Tage: {days}, Sitzungen: {sessions}",
+    imp_history_undone: "zurückgenommen",
+    imp_err_too_large: "Die Datei ist zu groß.",
+    imp_err_too_many_rows: "Die Tabelle hat zu viele Zeilen.",
+    imp_err_not_xlsx: "Das ist keine lesbare Excel-Datei. Speichere sie als „Excel-Arbeitsmappe (.xlsx)“.",
+    imp_err_old_or_protected:
+      "Altes Excel-Format (.xls) oder Datei mit Kennwort. Speichere sie ohne Kennwort als „Excel-Arbeitsmappe (.xlsx)“.",
+    imp_err_no_sheet: "Die Datei enthält kein sichtbares Tabellenblatt.",
+    imp_err_upload_expired: "Die Datei ist nicht mehr im Speicher. Bitte wähle sie noch einmal.",
+    imp_err_unknown_import: "Dieser Import wurde schon zurückgenommen.",
+    imp_err_upload: "Hochladen fehlgeschlagen ({status}).",
     saved: "Gespeichert.",
     loading: "Lädt …",
     tax: "Steuer",
@@ -228,6 +311,7 @@ const STRINGS = {
     tab_sessions: "Sessions",
     tab_day_type: "Day type",
     tab_export: "Export",
+    tab_import: "Import",
     date: "Date",
     start: "Start",
     end: "End",
@@ -262,6 +346,88 @@ const STRINGS = {
     to: "To",
     export: "Export",
     exported: "Saved:",
+    imp_intro:
+      "Take over working times from an Excel file (.xlsx). You see a preview before anything is saved.",
+    imp_choose: "Choose Excel file",
+    imp_other_file: "Other file",
+    imp_reading: "Reading the file …",
+    imp_sheet: "Worksheet",
+    imp_columns: "Columns",
+    imp_columns_missing: "Please assign these columns: {roles}. The integration remembers it.",
+    imp_header_row: "Row with the headers (0 = none)",
+    imp_column: "Column {letter}",
+    imp_example: "e.g. {value}",
+    imp_role_: "do not use",
+    imp_role_kind: "Start or end",
+    imp_role_date: "Date (also with time)",
+    imp_role_time: "Time",
+    imp_role_start: "Start",
+    imp_role_end: "End",
+    imp_role_break: "Break",
+    imp_role_location: "Location",
+    imp_role_note: "Note",
+    imp_places: "Locations",
+    imp_place_none: "not specified",
+    imp_place_choose: "please choose",
+    imp_place_skip: "do not import",
+    imp_preview: "Preview",
+    imp_nothing: "No working times found. Check the worksheet and the columns.",
+    imp_n_new: "New days",
+    imp_n_existing: "Already present",
+    imp_n_conflict: "Present with other times",
+    imp_n_running: "Running right now, left out",
+    imp_n_issues: "Unreadable rows",
+    imp_n_unassigned: "Sessions without an assigned location",
+    imp_n_skipped: "Sessions left out (location)",
+    imp_n_future: "Sessions in the future, left out",
+    imp_n_without_times: "Rows without times",
+    imp_n_repeated: "Repeated rows",
+    imp_conflicts_hint: "These days stay as they are unless you replace them with the Excel times.",
+    imp_replace: "replace with Excel",
+    imp_replace_all: "replace all",
+    imp_existing_times: "Present",
+    imp_file_times: "Excel",
+    imp_issues_hint: "These rows are not imported. Tap the day to enter the time yourself.",
+    imp_row: "Row {row}",
+    imp_issue_missing_start: "End {text} without a start",
+    imp_issue_missing_end: "Start {text} without an end",
+    imp_issue_no_date: "no date found {text}",
+    imp_issue_bad_time: "unreadable time: {text}",
+    imp_issue_unknown_kind: "neither start nor end: {text}",
+    imp_issue_too_long: "end before start or too long: {text}",
+    imp_issue_empty: "start and end are the same: {text}",
+    imp_issue_overlap: "overlaps another row: {text}",
+    imp_issue_bad_break: "break unreadable or too long: {text}",
+    imp_trips: "Business trips",
+    imp_trips_hint:
+      "Only the working time is imported. The meal allowance needs departure and return: tap the day to add the trip.",
+    imp_all_days: "All days",
+    imp_status_new: "new",
+    imp_status_existing: "present",
+    imp_status_conflict: "different",
+    imp_status_running: "running",
+    imp_retroactive: "The import changes the balance and tax values of these days retroactively.",
+    imp_apply: "Import (days: {n})",
+    imp_done: "Imported. Days: {days}, sessions: {sessions}.",
+    imp_done_replaced: "Replaced sessions: {n}.",
+    imp_undo: "Undo",
+    imp_undo_confirm:
+      "Take back the import “{file}”? The imported times are removed, replaced ones are restored.",
+    imp_undone: "Taken back. Removed sessions: {removed}, restored: {restored}.",
+    imp_undone_changed: "Changed since the import and not removed: {n}.",
+    imp_undone_blocked: "Not restored because the time is taken: {n}.",
+    imp_history: "Recent imports",
+    imp_history_item: "Days: {days}, sessions: {sessions}",
+    imp_history_undone: "taken back",
+    imp_err_too_large: "The file is too large.",
+    imp_err_too_many_rows: "The table has too many rows.",
+    imp_err_not_xlsx: "This is not a readable Excel file. Save it as “Excel workbook (.xlsx)”.",
+    imp_err_old_or_protected:
+      "Old Excel format (.xls) or a file with a password. Save it without a password as “Excel workbook (.xlsx)”.",
+    imp_err_no_sheet: "The file has no visible worksheet.",
+    imp_err_upload_expired: "The file is no longer in memory. Please choose it again.",
+    imp_err_unknown_import: "This import has already been taken back.",
+    imp_err_upload: "Upload failed ({status}).",
     saved: "Saved.",
     loading: "Loading …",
     tax: "Tax",
@@ -1160,7 +1326,533 @@ class ArbeitszeitSuggestionsCard extends ArbeitszeitBaseCard {
 }
 
 // ---------------------------------------------------------------------------
-// Correction card: sessions and breaks of a day, day type, export
+// Excel import (tab of the correction card)
+// ---------------------------------------------------------------------------
+const IMPORT_ROLES = ["", "kind", "date", "time", "start", "end", "break", "location", "note"];
+const IMPORT_MAX_SIZE = 10 * 1024 * 1024;
+const IMPORT_STYLE = `
+  .imp h3 { font-size: 1em; font-weight: 500; margin: 16px 0 4px; }
+  .imp summary { cursor: pointer; font-weight: 500; padding: 8px 0; }
+  .imp .assign { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
+  .imp .assign > .grow { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+  .imp .assign > select, .imp .assign > input { flex: 0 1 200px; min-width: 0; }
+  .imp .count { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .imp .count b { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .imp .day { padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
+  .imp .day .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    justify-content: space-between; }
+  .imp .times { font-size: 0.9em; font-variant-numeric: tabular-nums; }
+  .imp button.link { border: none; background: none; padding: 2px 0; border-radius: 0;
+    color: var(--primary-color); text-decoration: underline; }
+  .imp .last { margin-top: 12px; }
+  .imp .chips { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .imp .notice { padding: 8px; border-radius: 8px; margin: 8px 0;
+    background: var(--secondary-background-color); }
+`;
+
+class ImportPanel {
+  constructor(card) {
+    this._card = card;
+    this._data = null; // preview of the backend
+    this._busy = null; // text shown while waiting
+    this._error = null;
+    this._message = null;
+    this._history = null;
+    this._confirm = null; // import to take back: {id, place: "message" | "history"}
+    this._last = null; // the import just made
+    this._folds = new Set();
+    this._locations = {}; // label → location chosen in this dialog
+    this._resetTable();
+    // one element for the whole life of the card: a new rendering while the
+    // file dialog is open must not lose it
+    this._input = document.createElement("input");
+    this._input.type = "file";
+    this._input.accept =
+      ".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    this._input.addEventListener("change", () => {
+      const file = this._input.files?.[0];
+      if (file) this._open(file).then(() => (this._input.value = ""));
+    });
+  }
+
+  _resetTable() {
+    this._headerRow = null;
+    this._columns = null; // index → role, once the user changed something
+    this._replace = new Set();
+  }
+
+  t(key, values) {
+    return this._card.t(key, values);
+  }
+
+  /** The tab was opened: times may have changed since the last visit. */
+  activate() {
+    this._loadHistory();
+    if (this._data) this._preview();
+  }
+
+  _errorText(err) {
+    const key = `imp_err_${err?.code}`;
+    const text = this.t(key);
+    return text === key ? errorText(err) : text;
+  }
+
+  async _call(command, data = {}) {
+    return this._card.hass.callWS({ type: `${DOMAIN}/import_${command}`, ...data });
+  }
+
+  /** Run a step with a busy text; errors are shown in the card. */
+  async _step(text, action) {
+    if (this._busy) return;
+    this._busy = text;
+    this._error = null;
+    this._card._schedule();
+    try {
+      await action();
+    } catch (err) {
+      this._error = this._errorText(err);
+      if (err?.code === "upload_expired") this._data = null;
+    } finally {
+      this._busy = null;
+      this._card._schedule();
+    }
+  }
+
+  async _loadHistory() {
+    try {
+      this._history = (await this._call("list")).imports;
+    } catch (_err) {
+      this._history = [];
+    }
+    this._card._schedule();
+  }
+
+  _open(file) {
+    this._message = null;
+    this._last = null;
+    return this._step(this.t("imp_reading"), async () => {
+      if (file.size > IMPORT_MAX_SIZE) throw { code: "too_large" };
+      const body = new FormData();
+      // the file name is sent separately: the upload refuses unusual names
+      body.append("file", file, "timesheet.xlsx");
+      const response = await this._card.hass.fetchWithAuth("/api/file_upload", {
+        method: "POST",
+        body,
+      });
+      if (response.status === 413) throw { code: "too_large" };
+      if (!response.ok) {
+        throw { message: this.t("imp_err_upload", { status: response.status }) };
+      }
+      const { file_id } = await response.json();
+      this._resetTable();
+      this._locations = {};
+      this._folds = new Set();
+      this._data = await this._call("open", { file_id, name: file.name.slice(0, 255) });
+      if (this._data.missing.length) this._folds.add("columns");
+    });
+  }
+
+  _request() {
+    const data = { upload_id: this._data.upload_id, sheet: this._data.sheet };
+    if (this._headerRow !== null) data.header_row = this._headerRow;
+    if (this._columns) data.columns = this._columns;
+    if (Object.keys(this._locations).length) data.locations = this._locations;
+    return data;
+  }
+
+  _preview() {
+    return this._step(this.t("loading"), async () => {
+      this._data = await this._call("preview", this._request());
+      if (this._data.missing.length) this._folds.add("columns");
+      const conflicts = new Set(this._days("conflict").map((day) => day.date));
+      this._replace = new Set([...this._replace].filter((date) => conflicts.has(date)));
+    });
+  }
+
+  _apply() {
+    return this._step(this.t("loading"), async () => {
+      const result = await this._call("apply", {
+        ...this._request(),
+        replace: [...this._replace],
+      });
+      this._last = result.import;
+      this._message = this._last
+        ? [
+            this.t("imp_done", { days: this._last.days, sessions: this._last.sessions }),
+            this._last.replaced ? this.t("imp_done_replaced", { n: this._last.replaced }) : "",
+          ].join(" ")
+        : null;
+      this._replace = new Set();
+      this._data = await this._call("preview", this._request());
+      this._history = (await this._call("list")).imports;
+      this._card._day = null; // load the shown day again
+    });
+  }
+
+  _undo(id) {
+    return this._step(this.t("loading"), async () => {
+      const result = await this._call("undo", { import_id: id });
+      this._confirm = null;
+      this._last = null;
+      this._message = [
+        this.t("imp_undone", result),
+        result.changed ? this.t("imp_undone_changed", { n: result.changed }) : "",
+        result.blocked ? this.t("imp_undone_blocked", { n: result.blocked }) : "",
+      ].join(" ");
+      this._history = (await this._call("list")).imports;
+      if (this._data) this._data = await this._call("preview", this._request());
+      this._card._day = null;
+    });
+  }
+
+  _days(status) {
+    return this._data.days.filter((day) => day.status === status);
+  }
+
+  // --- rendering -----------------------------------------------------------
+  render() {
+    const busy = this._busy ? `<div class="muted">${esc(this._busy)}</div>` : "";
+    return `<div class="imp">
+      ${this._message ? this._renderMessage() : ""}
+      ${this._data ? this._renderPreview() : this._renderStart()}
+      ${this._renderHistory()}
+      ${busy}
+      ${this._error ? `<div class="error">${esc(this._error)}</div>` : ""}</div>`;
+  }
+
+  _renderMessage() {
+    const undo = this._last
+      ? this._renderConfirm(this._last, "message") ||
+        `<div class="buttons"><button data-imp-undo="${esc(this._last.id)}" data-imp-place-of="message">
+          <ha-icon icon="mdi:undo"></ha-icon>${esc(this.t("imp_undo"))}</button></div>`
+      : "";
+    return `<div class="notice" data-imp-message>${esc(this._message)}${undo}</div>`;
+  }
+
+  /** The question before an import is taken back, where the user asked for it. */
+  _renderConfirm(item, place) {
+    if (this._confirm?.id !== item.id || this._confirm.place !== place) return "";
+    return `<div class="form" data-imp-confirm><div class="wide">${esc(
+      this.t("imp_undo_confirm", { file: item.file })
+    )}</div><div class="buttons">
+      <button class="danger" data-imp-undo-now ${this._busy ? "disabled" : ""}>${esc(
+        this.t("imp_undo")
+      )}</button>
+      <button data-imp-undo-cancel>${esc(this.t("cancel"))}</button></div></div>`;
+  }
+
+  _fileButton(label, primary) {
+    return `<div class="buttons">
+      <button class="${primary ? "primary" : ""}" data-imp-choose ${this._busy ? "disabled" : ""}>
+        <ha-icon icon="mdi:microsoft-excel"></ha-icon>${esc(label)}</button>
+      <span data-imp-file hidden></span></div>`;
+  }
+
+  _renderStart() {
+    return `<div class="muted">${esc(this.t("imp_intro"))}</div>
+      ${this._fileButton(this.t("imp_choose"), true)}`;
+  }
+
+  _fold(name, title, body) {
+    return `<details data-imp-fold="${name}" ${this._folds.has(name) ? "open" : ""}>
+      <summary>${esc(title)}</summary>${body}</details>`;
+  }
+
+  _options(options, selected) {
+    return options
+      .map(
+        ([value, label]) =>
+          `<option value="${esc(value)}" ${value === selected ? "selected" : ""}>${esc(
+            label
+          )}</option>`
+      )
+      .join("");
+  }
+
+  _renderPreview() {
+    const data = this._data;
+    const sheets =
+      data.sheets.length > 1
+        ? `<div class="assign"><span class="grow">${esc(this.t("imp_sheet"))}</span>
+          <select data-imp-sheet>${this._options(
+            data.sheets.map((name, index) => [index, name]),
+            data.sheet
+          )}</select></div>`
+        : "";
+    const count = this._days("new").length + this._replace.size;
+    return `<div class="row"><ha-icon icon="mdi:microsoft-excel"></ha-icon>
+        <span class="grow">${esc(data.name)}</span></div>
+      ${sheets}
+      ${this._renderColumns()}
+      ${this._renderPlaces()}
+      ${data.missing.length ? "" : this._renderResult()}
+      <div class="buttons">
+        <button class="primary" data-imp-apply ${count && !this._busy ? "" : "disabled"}>
+          <ha-icon icon="mdi:import"></ha-icon>${esc(this.t("imp_apply", { n: count }))}</button>
+      </div>
+      ${this._fileButton(this.t("imp_other_file"), false)}`;
+  }
+
+  _renderColumns() {
+    const data = this._data;
+    const roles = IMPORT_ROLES.map((role) => [role, this.t(`imp_role_${role}`)]);
+    const missing = data.missing.length
+      ? `<div class="warning" data-imp-missing>${esc(
+          this.t("imp_columns_missing", {
+            roles: data.missing.map((role) => this.t(`imp_role_${role}`)).join(", "),
+          })
+        )}</div>`
+      : "";
+    const columns = data.columns
+      .map((column) => {
+        const letter = this.t("imp_column", { letter: column.letter });
+        const example = column.example ? this.t("imp_example", { value: column.example }) : "";
+        const details = [column.header ? letter : "", example].filter(Boolean).join(" · ");
+        return `<div class="assign"><span class="grow">${esc(column.header || letter)}
+          <span class="muted">${esc(details)}</span></span>
+          <select data-imp-column="${column.index}">${this._options(
+            roles,
+            column.role || ""
+          )}</select></div>`;
+      })
+      .join("");
+    const used = data.columns
+      .filter((column) => column.role)
+      .map((column) => column.header || column.letter);
+    const title = `${this.t("imp_columns")}${used.length ? `: ${used.join(", ")}` : ""}`;
+    return this._fold(
+      "columns",
+      title,
+      `${missing}${columns}
+      <div class="assign"><span class="grow">${esc(this.t("imp_header_row"))}</span>
+        <input type="number" min="0" data-imp-header value="${data.header_row ?? 0}"></div>`
+    );
+  }
+
+  _renderPlaces() {
+    const labels = this._data.labels;
+    if (!labels.length) return "";
+    const rows = labels
+      .map(({ label, count, location }) => {
+        const options = [
+          ...(location ? [] : [["", this.t("imp_place_choose")]]),
+          ...LOCATIONS.map((loc) => [loc, this.t(loc)]),
+          ["skip", this.t("imp_place_skip")],
+        ];
+        return `<div class="assign"><span class="grow">${esc(label || this.t("imp_place_none"))}
+          <span class="muted">(${count})</span></span>
+          <select data-imp-place="${esc(label)}">${this._options(options, location || "")}</select>
+        </div>`;
+      })
+      .join("");
+    return `<h3>${esc(this.t("imp_places"))}</h3>${rows}`;
+  }
+
+  _times(sessions) {
+    return sessions
+      .map((item) => {
+        const pause = item.break ? ` (${this.t("break")} ${item.break} min)` : "";
+        return esc(`${item.start}–${item.end} ${this.t(item.location)}${pause}`);
+      })
+      .join("<br>");
+  }
+
+  _dayLink(date) {
+    return `<button class="link" data-imp-day="${esc(date)}">${esc(
+      fmtDate(this._card.hass, date)
+    )}</button>`;
+  }
+
+  _renderResult() {
+    const data = this._data;
+    const counts = [
+      ["new", this._days("new").length],
+      ["existing", this._days("existing").length],
+      ["conflict", this._days("conflict").length],
+      ["running", this._days("running").length],
+      ["issues", data.issues.length],
+      ["unassigned", data.unassigned],
+      ["skipped", data.skipped],
+      ["future", data.future],
+      ["without_times", data.without_times],
+      ["repeated", data.repeated],
+    ]
+      .filter(([, count]) => count)
+      .map(
+        ([key, count]) =>
+          `<div class="count" data-imp-count="${key}"><span>${esc(this.t(`imp_n_${key}`))}</span>
+            <b>${count}</b></div>`
+      )
+      .join("");
+    const nothing = counts ? "" : `<div class="warning">${esc(this.t("imp_nothing"))}</div>`;
+    const changes = this._days("new").length + this._days("conflict").length;
+    return `<h3>${esc(this.t("imp_preview"))}</h3>${counts}${nothing}
+      ${this._renderConflicts()}${this._renderIssues()}${this._renderTrips()}
+      ${data.days.length ? this._renderDays() : ""}
+      ${changes ? `<div class="muted last">${esc(this.t("imp_retroactive"))}</div>` : ""}`;
+  }
+
+  _renderConflicts() {
+    const days = this._days("conflict");
+    if (!days.length) return "";
+    const all =
+      days.length > 1
+        ? `<label class="check"><input type="checkbox" data-imp-replace-all ${
+            this._replace.size === days.length ? "checked" : ""
+          }>${esc(this.t("imp_replace_all"))}</label>`
+        : "";
+    const rows = days
+      .map(
+        (day) => `<div class="day"><div class="head"><span>${esc(
+          fmtDate(this._card.hass, day.date)
+        )}</span>
+          <label class="check"><input type="checkbox" data-imp-replace="${day.date}" ${
+            this._replace.has(day.date) ? "checked" : ""
+          }>${esc(this.t("imp_replace"))}</label></div>
+          <div class="times"><span class="muted">${esc(this.t("imp_existing_times"))}:</span>
+            ${this._times(day.existing)}</div>
+          <div class="times"><span class="muted">${esc(this.t("imp_file_times"))}:</span>
+            ${this._times(day.sessions)}</div></div>`
+      )
+      .join("");
+    return `<h3>${esc(this.t("imp_n_conflict"))}</h3>
+      <div class="muted">${esc(this.t("imp_conflicts_hint"))}</div>${all}${rows}`;
+  }
+
+  _renderIssues() {
+    const issues = this._data.issues;
+    if (!issues.length) return "";
+    const rows = issues
+      .map(
+        (issue) => `<div class="day"><span class="muted">${esc(
+          this.t("imp_row", { row: issue.row })
+        )}</span> ${issue.date ? this._dayLink(issue.date) : ""}
+          <span class="times">${esc(
+            this.t(`imp_issue_${issue.code}`, { text: issue.text ?? "" }).trim()
+          )}</span></div>`
+      )
+      .join("");
+    return `<h3>${esc(this.t("imp_n_issues"))}</h3>
+      <div class="muted">${esc(this.t("imp_issues_hint"))}</div>${rows}`;
+  }
+
+  _renderTrips() {
+    const days = this._data.days.filter(
+      (day) =>
+        day.trip_missing &&
+        (["new", "existing"].includes(day.status) || this._replace.has(day.date))
+    );
+    if (!days.length) return "";
+    return `<h3>${esc(this.t("imp_trips"))}</h3>
+      <div class="muted">${esc(this.t("imp_trips_hint"))}</div>
+      <div class="chips" data-imp-trips>${days.map((day) => this._dayLink(day.date)).join("")}</div>`;
+  }
+
+  _renderDays() {
+    const rows = this._data.days
+      .map(
+        (day) => `<div class="day"><div class="head"><span>${esc(
+          fmtDate(this._card.hass, day.date)
+        )}</span><span class="chip ${day.status === "new" ? "on" : ""}">${esc(
+          this.t(`imp_status_${day.status}`)
+        )}</span></div><div class="times">${this._times(day.sessions)}</div></div>`
+      )
+      .join("");
+    return this._fold("days", `${this.t("imp_all_days")} (${this._data.days.length})`, rows);
+  }
+
+  _renderHistory() {
+    if (!this._history?.length) return "";
+    const rows = this._history
+      .map((item) => {
+        const values = { days: item.days, sessions: item.sessions };
+        const range = [...new Set([item.first, item.last])]
+          .map((date) => fmtDate(this._card.hass, date))
+          .join(" – ");
+        const action = item.undone
+          ? `<span class="chip">${esc(this.t("imp_history_undone"))}</span>`
+          : `<button data-imp-undo="${esc(item.id)}">${esc(this.t("imp_undo"))}</button>`;
+        return `<div class="day"><div class="head"><span>${esc(item.file)}
+          <span class="muted"><br>${esc(range)} · ${esc(this.t("imp_history_item", values))}</span>
+          </span>${action}</div>${this._renderConfirm(item, "history")}</div>`;
+      })
+      .join("");
+    return `<h3>${esc(this.t("imp_history"))}</h3>${rows}`;
+  }
+
+  // --- events --------------------------------------------------------------
+  bind(root) {
+    const on = (selector, event, handler) =>
+      root
+        .querySelectorAll(selector)
+        .forEach((node) => node.addEventListener(event, () => handler(node)));
+    root.querySelector("[data-imp-file]")?.append(this._input);
+    on("[data-imp-choose]", "click", () => this._input.click());
+    on("[data-imp-fold]", "toggle", (node) => {
+      if (node.open) this._folds.add(node.dataset.impFold);
+      else this._folds.delete(node.dataset.impFold);
+    });
+    on("[data-imp-sheet]", "change", (node) => {
+      this._resetTable();
+      this._data.sheet = Number(node.value);
+      this._preview();
+    });
+    on("[data-imp-header]", "change", (node) => {
+      const row = Number(node.value);
+      if (!Number.isInteger(row) || row < 0) return;
+      this._headerRow = row;
+      this._columns = null; // other headers: recognise the columns again
+      this._preview();
+    });
+    on("[data-imp-column]", "change", (node) => this._setColumn(node));
+    on("[data-imp-place]", "change", (node) => {
+      this._locations[node.dataset.impPlace] = node.value || null;
+      this._preview();
+    });
+    on("[data-imp-replace]", "change", (node) => {
+      if (node.checked) this._replace.add(node.dataset.impReplace);
+      else this._replace.delete(node.dataset.impReplace);
+      this._card._schedule();
+    });
+    on("[data-imp-replace-all]", "change", (node) => {
+      const days = node.checked ? this._days("conflict").map((day) => day.date) : [];
+      this._replace = new Set(days);
+      this._card._schedule();
+    });
+    on("[data-imp-day]", "click", (node) => this._card._showDay(node.dataset.impDay));
+    on("[data-imp-apply]", "click", () => this._apply());
+    on("[data-imp-undo]", "click", (node) => {
+      this._confirm = {
+        id: node.dataset.impUndo,
+        place: node.dataset.impPlaceOf || "history",
+      };
+      this._card._schedule();
+    });
+    on("[data-imp-undo-cancel]", "click", () => {
+      this._confirm = null;
+      this._card._schedule();
+    });
+    on("[data-imp-undo-now]", "click", () => this._undo(this._confirm.id));
+  }
+
+  /** Assign a column; a meaning belongs to one column only. */
+  _setColumn(node) {
+    const index = Number(node.dataset.impColumn);
+    const role = node.value || null;
+    const columns = {};
+    this._data.columns.forEach((column) => {
+      columns[column.index] = role && column.role === role ? null : column.role;
+    });
+    columns[index] = role;
+    this._columns = columns;
+    this._folds.add("columns");
+    this._preview();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Correction card: sessions and breaks of a day, day type, export, import
 // ---------------------------------------------------------------------------
 class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
   static getStubConfig() {
@@ -1176,10 +1868,17 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
     this._message = null;
     this._error = null;
     this._busy = false;
+    this._import = new ImportPanel(this);
   }
 
   _configChanged() {
     if (this._config.tab) this._tab = this._config.tab;
+  }
+
+  /** Open a day in the sessions tab (from the import preview). */
+  _showDay(date) {
+    this._tab = "sessions";
+    this._setDate(date);
   }
 
   _keys() {
@@ -1232,7 +1931,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         });
       }
     }
-    const tabs = ["sessions", "day_type", "export"]
+    const tabs = ["sessions", "day_type", "export", "import"]
       .map(
         (tab) => `<button data-tab="${tab}" class="${tab === this._tab ? "primary" : ""}">
           ${esc(this.t(`tab_${tab}`))}</button>`
@@ -1240,12 +1939,18 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       .join("");
     let body = "";
     if (this._tab === "export") body = this._renderExport();
-    else if (!this._day) body = `<div class="muted">${esc(this.t("loading"))}</div>`;
+    else if (this._tab === "import") {
+      if (!this._import.opened) {
+        this._import.opened = true;
+        this._import.activate();
+      }
+      body = this._import.render();
+    } else if (!this._day) body = `<div class="muted">${esc(this.t("loading"))}</div>`;
     else if (this._tab === "day_type") body = this._renderDayType();
     else body = this._renderSessions();
 
     const dateBar =
-      this._tab === "export"
+      ["export", "import"].includes(this._tab)
         ? ""
         : `<div class="datebar">
           <button class="icon" data-shift="-1" title="−1"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
@@ -1271,6 +1976,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
         .form .label { font-size: 0.85em; color: var(--secondary-text-color); }
         label.check { flex-direction: row; align-items: center; gap: 4px; font-size: 0.9em;
           color: var(--primary-text-color); }
+        ${IMPORT_STYLE}
       </style>
       <ha-card>
         <div class="header"><ha-icon icon="mdi:calendar-edit"></ha-icon>
@@ -1631,6 +2337,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       );
     on("[data-tab]", (node) => {
       this._tab = node.dataset.tab;
+      this._import.opened = false; // refresh the preview when the tab opens
       this._form = null;
       this._message = null;
       this._error = null;
@@ -1662,6 +2369,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
     on("[data-submit]", () => this._submit());
     on("[data-save-day-type]", () => this._saveDayType());
     on("[data-export]", () => this._export());
+    if (this._tab === "import") this._import.bind(root);
   }
 
   _setDate(date) {

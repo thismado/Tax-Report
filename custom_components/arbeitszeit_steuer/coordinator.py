@@ -239,6 +239,11 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         """Local date."""
         return dt_util.now().date()
 
+    @property
+    def write_lock(self) -> asyncio.Lock:
+        """Lock for changes that read the journal before they write."""
+        return self._lock
+
     def combine(self, day: date, value: time) -> datetime:
         """Local datetime from a date and a wall clock time."""
         return combine_local(day, value, self.tz)
@@ -1206,16 +1211,49 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
     # ------------------------------------------------------------------
     async def async_import_entries(self, entries: list[JournalEntry]) -> None:
         """Write imported entries; past days get calendar info and closings."""
+        async with self._lock:
+            await self.async_append_import(entries)
+        self.publish()
+
+    async def async_append_import(self, entries: list[JournalEntry]) -> None:
+        """Write imported entries while holding the write lock."""
         today = self.today()
         days = sorted({e.day for e in entries if e.day < today})
-        async with self._lock:
-            if days:
-                try:
-                    await self.workday.async_record(days[0], days[-1])
-                except HomeAssistantError as err:
-                    _LOGGER.warning("Calendar lookup for the import failed: %s", err)
-            await self.async_append(entries)
-        self.publish()
+        if days:
+            try:
+                await self.workday.async_record(days[0], days[-1])
+            except HomeAssistantError as err:
+                _LOGGER.warning("Calendar lookup for the import failed: %s", err)
+        await self.async_append(entries)
+
+    async def async_revert_import(
+        self, entries: list[JournalEntry], unclosed: Iterable[date]
+    ) -> None:
+        """Write the entries that undo an import while holding the write lock.
+
+        ``unclosed`` are the days that had no closing record before the import
+        (usually before the installation). If nothing is left on such a day,
+        its closing is removed again: it would count as a missed workday.
+        """
+        changed = await self.async_append(entries, reclose=False)
+        empty: set[date] = set()
+        voids: list[JournalEntry] = []
+        for day in unclosed:
+            if (
+                self.ledger.sessions(day)
+                or self.ledger.breaks(day)
+                or self.ledger.user_day_type(day) is not None
+                or self.ledger.trip_for_day(day) is not None
+            ):
+                continue
+            empty.add(day)
+            voids.extend(
+                VoidEntry(day=day, target=e.id, source=Source.IMPORT)
+                for e in self.ledger.entries_for_day(day)
+                if isinstance(e, DayClosingEntry) and self.ledger.is_effective(e.id)
+            )
+        await self.async_append(voids, reclose=False)
+        await self._async_reclose(changed - empty)
 
     async def async_record_odometer(self, day: date | None = None) -> None:
         """Store the current odometer reading of the company car."""
@@ -1317,11 +1355,22 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         """Re-close past days whose evaluation changed."""
         today = self.today()
         last = self._last_closed_day()
-        for day in sorted(days):
-            if day >= today:
-                continue
-            if self.ledger.closing(day) is not None or (last is not None and day <= last):
-                await self.async_close_day(day)
+        closings = [
+            closing
+            for day in sorted(days)
+            if day < today
+            and (self.ledger.closing(day) is not None or (last is not None and day <= last))
+            and (closing := self._changed_closing(day)) is not None
+        ]
+        await self.async_append(closings, reclose=False)
+
+    def _changed_closing(self, day: date) -> DayClosingEntry | None:
+        """New closing record of a day; ``None`` if nothing changed."""
+        closing = self.build_closing(day)
+        previous = self.ledger.closing(day)
+        if previous is not None and _closing_values(previous) == _closing_values(closing):
+            return None
+        return closing
 
     def build_closing(self, day: date) -> DayClosingEntry:
         """Closing record of a day from the current journal (not written)."""
@@ -1364,11 +1413,9 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
 
     async def async_close_day(self, day: date) -> DayClosingEntry | None:
         """Write a closing record if the day changed since the last one."""
-        closing = self.build_closing(day)
-        previous = self.ledger.closing(day)
-        if previous is not None and _closing_values(previous) == _closing_values(closing):
-            return None
-        await self.async_append([closing], reclose=False)
+        closing = self._changed_closing(day)
+        if closing is not None:
+            await self.async_append([closing], reclose=False)
         return closing
 
     # ------------------------------------------------------------------
