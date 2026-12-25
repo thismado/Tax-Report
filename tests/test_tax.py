@@ -11,6 +11,7 @@ from custom_components.arbeitszeit_steuer.logic.tax import (
     effective_list_price,
 )
 from custom_components.arbeitszeit_steuer.tax_params import (
+    DEFAULT_TAX_PARAMETERS,
     default_parameters,
     get_tax_parameters,
 )
@@ -119,6 +120,13 @@ def test_no_car() -> None:
     assert result.difference == Decimal("0.00")
 
 
+def test_2027_has_own_values_like_2026() -> None:
+    """2027 is a checked year of its own with the rates of 2026."""
+    assert 2027 in DEFAULT_TAX_PARAMETERS
+    assert default_parameters(2027).year == 2027
+    assert default_parameters(2027).as_dict() == P2026.as_dict()
+
+
 def test_overrides_and_fallback_years() -> None:
     """Overrides per year; unknown years use the closest earlier year."""
     params = get_tax_parameters(
@@ -127,8 +135,8 @@ def test_overrides_and_fallback_years() -> None:
     assert params.home_office_rate == 7.0
     assert params.home_office_max_days == 200
     assert params.commute_rate_first_20_km == 0.38
-    assert default_parameters(2027).commute_rate_first_20_km == 0.38
-    assert default_parameters(2027).year == 2027
+    assert default_parameters(2028).commute_rate_first_20_km == 0.38
+    assert default_parameters(2028).year == 2028
     assert default_parameters(2020).commute_rate_first_20_km == 0.30
     result = compute_tax(_input(home_office_days=250), params)
     assert result.home_office_allowance == Decimal("1400.00")

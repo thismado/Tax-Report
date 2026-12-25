@@ -535,10 +535,16 @@ Bürotag. Ohne Sitzungen ist der Tag „Frei“.
 ## Steuer
 
 Grundlage sind die Bürotage, Homeoffice-Tage und Fahrten des Jahres. Die
-Sätze stehen zentral in `tax_params.py` (2025, 2026; spätere Jahre übernehmen
-die letzten Werte). In den Optionen lassen sie sich je Jahr überschreiben.
+Sätze stehen zentral in `tax_params.py` (2025, 2026, 2027; spätere Jahre
+übernehmen die letzten Werte). In den Optionen lassen sie sich je Jahr
+überschreiben.
 
-| Position | Berechnung (Standard 2026) |
+**2027** gelten nach dem Stand vom Dezember 2026 dieselben Sätze wie 2026. Die
+Einkommensteuerreform 2027 ist noch nicht beschlossen. Der darin geplante
+höhere Arbeitnehmer-Pauschbetrag (1.430 € statt 1.230 €) ändert die Beträge
+hier nicht: Die Integration rechnet ohne ihn.
+
+| Position | Berechnung (Standard 2026 und 2027) |
 | --- | --- |
 | Homeoffice-Pauschale | 6 € je Homeoffice-Tag, höchstens 210 Tage |
 | Entfernungspauschale | Bürotage × Entfernung × 0,38 € (2025: 0,30 € bis km 20, 0,38 € ab km 21) |
@@ -581,7 +587,7 @@ Rückkehr, getrennt von den Sitzungen.
   Integration die Reise beim Start oder um Mitternacht zur Zeit, seit der du
   zu Hause bist.
 
-**Berechnung** (Inland, § 9 Abs. 4a EStG, Werte 2025/2026)
+**Berechnung** (Inland, § 9 Abs. 4a EStG, Werte 2025 bis 2027)
 
 | Fall | Pauschale |
 | --- | --- |
