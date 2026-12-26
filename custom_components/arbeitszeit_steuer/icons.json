@@ -37,6 +37,7 @@
         "state": {
           "vacation": "mdi:beach",
           "sick": "mdi:emoticon-sick-outline",
+          "holiday": "mdi:calendar-star",
           "free": "mdi:calendar-blank",
           "office": "mdi:office-building",
           "homeoffice": "mdi:home-account",

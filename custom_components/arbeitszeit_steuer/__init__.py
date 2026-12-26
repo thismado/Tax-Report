@@ -6,8 +6,9 @@ advice. The integration is not a logbook for the company car.
 
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
@@ -76,7 +77,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) 
     if async_reload_notice(hass, state) or dashboard_created:
         await coordinator.storage.async_save_state()
     await async_check_settings_view(hass, coordinator.storage.state)
-    async_dispatcher_send(hass, SIGNAL_SETTINGS)
+
+    @callback
+    def _push_settings() -> None:
+        # Open settings cards get the new state; before the entry counts as
+        # loaded, there is nothing to read
+        if entry.state is ConfigEntryState.LOADED:
+            async_dispatcher_send(hass, SIGNAL_SETTINGS)
+
+    entry.async_on_unload(entry.async_on_state_change(_push_settings))
     return True
 
 

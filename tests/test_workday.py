@@ -94,14 +94,18 @@ async def test_calendar_range(hass: HomeAssistant, setup_integration: SetupInteg
     """Holidays and absences over a range (used for catch-up and import)."""
     _register_calendar(hass)
     entry = await setup_integration(at="2026-03-02T08:00:00+01:00", **CAL_OPTIONS)
-    info = await entry.runtime_data.workday.async_calendar_info(date(2026, 3, 13), date(2026, 4, 6))
-    assert info[date(2026, 3, 13)] == (None, DayType.VACATION)
-    assert info[date(2026, 3, 14)] == (None, None)
-    assert info[date(2026, 3, 16)] == (None, DayType.SICK)
-    assert info[date(2026, 3, 17)] == (None, None)  # timed event ends at midnight
-    assert info[date(2026, 3, 18)] == (None, None)  # no keyword
-    assert info[date(2026, 3, 19)] == (None, DayType.FREE)
-    assert info[date(2026, 4, 3)] == ("Karfreitag", None)
+    workday = entry.runtime_data.workday
+    first, last = date(2026, 3, 13), date(2026, 4, 6)
+    assert await workday.async_absences(first, last) == {
+        date(2026, 3, 13): DayType.VACATION,
+        date(2026, 3, 16): DayType.SICK,  # timed event, ends at midnight
+        # 18 March: no keyword
+        date(2026, 3, 19): DayType.FREE,
+    }
+    assert await workday.async_holidays(first, last) == {
+        date(2026, 4, 3): "Karfreitag",
+        date(2026, 4, 6): "Ostermontag",
+    }
 
 
 async def test_calendar_entry_only_written_on_change(

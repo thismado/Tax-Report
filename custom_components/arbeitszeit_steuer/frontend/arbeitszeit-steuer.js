@@ -8,10 +8,12 @@
  * Renamed entity ids, other names, areas or languages keep working.
  */
 
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 const DOMAIN = "arbeitszeit_steuer";
 const LOCATIONS = ["homeoffice", "office", "business_trip"];
-const DAY_TYPES = ["homeoffice", "office", "business_trip", "vacation", "sick", "free"];
+const DAY_TYPES = [
+  "homeoffice", "office", "business_trip", "vacation", "sick", "holiday", "free",
+];
 const LOCATION_ICONS = {
   homeoffice: "mdi:home-account",
   office: "mdi:office-building",
@@ -22,6 +24,7 @@ const ABSENCE_ICONS = {
   vacation: "mdi:beach",
   sick: "mdi:emoticon-sick-outline",
   free: "mdi:calendar-blank",
+  holiday: "mdi:calendar-star",
 };
 
 // ---------------------------------------------------------------------------
@@ -53,6 +56,7 @@ const STRINGS = {
     vacation: "Urlaub",
     sick: "Krank",
     free: "Frei",
+    free_flex: "Frei (Gleittag, zählt ins Minus)",
     automatic: "Automatisch",
     suggestions: "Vorschläge",
     no_suggestions: "Keine offenen Vorschläge.",
@@ -214,6 +218,10 @@ const STRINGS = {
     break_incl: "inkl. {n} min Pause",
     laptop_now: "Jetzt: „{state}“ seit {time}",
     zone_missing: "Zone nicht gefunden.",
+    no_holiday_source:
+      "Weder Feiertagskalender noch Workday-Sensor gewählt: Feiertage zählen mit vollem Soll ins Minus.",
+    custom_day: "TT.MM.",
+    add_value: "Hinzufügen",
     in_zone: "Die Person ist gerade in der Zone.",
     not_in_zone: "Die Person ist gerade nicht in der Zone („{state}“).",
     calendar_found: "Kalender gefunden.",
@@ -303,6 +311,7 @@ const STRINGS = {
     vacation: "Vacation",
     sick: "Sick",
     free: "Free",
+    free_flex: "Free (flexitime, reduces the balance)",
     automatic: "Automatic",
     suggestions: "Suggestions",
     no_suggestions: "No open suggestions.",
@@ -464,6 +473,10 @@ const STRINGS = {
     break_incl: "incl. {n} min break",
     laptop_now: "Now: \"{state}\" since {time}",
     zone_missing: "Zone not found.",
+    no_holiday_source:
+      "Neither a holiday calendar nor a workday sensor is set: public holidays reduce the balance.",
+    custom_day: "DD.MM.",
+    add_value: "Add",
     in_zone: "The person is in the zone right now.",
     not_in_zone: "The person is not in the zone right now (\"{state}\").",
     calendar_found: "Calendar found.",
@@ -1067,9 +1080,12 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
     const dayType = this.stateOf("day_type_today");
     if (dayType && DAY_TYPES.includes(dayType.state)) {
       const set = dayType.attributes.gesetzt;
+      const name = this.stateOf("workday_today")?.attributes.feiertag;
+      const text = this.t(dayType.state) +
+        (dayType.state === "holiday" && name ? `: ${name}` : "");
       const value = DAY_TYPES.includes(set)
         ? `${this.t(set)} (${this.t("entered")})`
-        : `${this.t("automatic")} (${this.t(dayType.state)})`;
+        : `${this.t("automatic")} (${text})`;
       lines.push(`<div><b>${esc(this.t("day_line"))}:</b> ${esc(value)} ·
         <a href="#" data-day-type>${esc(this.t("change"))}</a></div>`);
     }
@@ -1098,13 +1114,18 @@ class ArbeitszeitStatusCard extends ArbeitszeitBaseCard {
     }
 
     const mode = this.stateOf("today_mode");
+    // "Heute" is "free" on a holiday; the button says what the day is
+    const holiday = dayType?.state === "holiday" && mode?.state === "free";
     const absences = mode
       ? `<div class="buttons">
-          ${ABSENCES.map(
-            (key) => `<button data-absence="${key}" class="${key === mode.state ? "primary" : ""}"
-              ${key === mode.state ? "disabled" : ""}>
-              <ha-icon icon="${ABSENCE_ICONS[key]}"></ha-icon>${esc(this.t(key))}</button>`
-          ).join("")}
+          ${ABSENCES.map((key) => {
+            const active = key === mode.state;
+            const type = active && holiday ? "holiday" : key;
+            const title = key === "free" && !active ? this.t("free_flex") : "";
+            return `<button data-absence="${key}" class="${active ? "primary" : ""}"
+              title="${esc(title)}" ${active ? "disabled" : ""}>
+              <ha-icon icon="${ABSENCE_ICONS[type]}"></ha-icon>${esc(this.t(type))}</button>`;
+          }).join("")}
         </div>`
       : "";
     const buttons =
@@ -2262,7 +2283,7 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       <span>${esc(this.t("gross"))} ${esc(fmtMinutes(day.gross_minutes))}</span>
       <span>${esc(this.t("breaks"))} ${esc(fmtMinutes(day.break_minutes))}</span>
       <span>${esc(this.t("target"))} ${esc(fmtMinutes(day.target_minutes))}</span>
-      <span>${esc(this.t(day.day_type))}${day.holiday ? ` · ${esc(day.holiday)}` : ""}</span>
+      <span>${esc(this._dayTypeText(day))}</span>
     </div>`;
 
     const addTrip = day.trip
@@ -2280,20 +2301,27 @@ class ArbeitszeitCorrectionCard extends ArbeitszeitBaseCard {
       </div>${addForm}`;
   }
 
+  // "Feiertag: Ostermontag"; other types keep their name in front of the holiday
+  _dayTypeText(day) {
+    const type = this.t(day.day_type);
+    if (!day.holiday) return type;
+    return day.day_type === "holiday"
+      ? `${type}: ${day.holiday}`
+      : `${type} · ${this.t("holiday")}: ${day.holiday}`;
+  }
+
   _renderDayType() {
     const day = this._day;
     const manual = day.manual_day_type || "automatic";
     const options = ["automatic", ...DAY_TYPES]
       .map(
         (type) => `<option value="${type}" ${type === manual ? "selected" : ""}>${esc(
-          this.t(type)
+          this.t(type === "free" ? "free_flex" : type)
         )}</option>`
       )
       .join("");
     const car = day.company_car_used === true ? "ja" : day.company_car_used === false ? "nein" : "";
-    return `<div class="muted">${esc(this.t("current"))}: ${esc(this.t(day.day_type))}${
-      day.holiday ? ` · ${esc(this.t("holiday"))}: ${esc(day.holiday)}` : ""
-    }</div>
+    return `<div class="muted">${esc(this.t("current"))}: ${esc(this._dayTypeText(day))}</div>
       <div class="form" data-form>
         <label>${esc(this.t("day_type"))}<select name="typ">${options}</select></label>
         <label>${esc(this.t("company_car"))}<select name="dienstwagen_genutzt">
@@ -2808,6 +2836,7 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
     this._settings = null;
     this._edit = null; // section id or "tax_year:<year>"
     this._draft = {};
+    this._own = {}; // text typed into a multiple select, not added yet
     this._errors = {};
     this._notes = {}; // tile id → {text, error}
     this._quickErrors = {};
@@ -2942,11 +2971,22 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
     }
     if (type === "select" && config.multiple) {
       const selected = new Set([].concat(value || []));
-      return `<div class="chips">${(field.options || [])
+      const known = field.options || [];
+      const own = config.custom_value
+        ? [...selected].filter((v) => !known.some((o) => o.value === v))
+        : [];
+      const add = config.custom_value
+        ? `<div class="own"><input type="text" data-${prefix}-own="${name}" ${dis}
+            value="${esc(this._own[field.name] ?? "")}"
+            placeholder="${esc(this.t("custom_day"))}" aria-label="${esc(field.label)}">
+          <button type="button" class="icon" data-${prefix}-own-add="${name}" ${dis}
+            title="${esc(this.t("add_value"))}"><ha-icon icon="mdi:plus"></ha-icon></button></div>`
+        : "";
+      return `<div class="chips">${[...known, ...own.map((v) => ({ value: v, label: v }))]
         .map((o) => `<button type="button" class="chip-toggle ${selected.has(o.value) ? "on" : ""}"
           data-${prefix}-multi="${name}" data-value="${esc(o.value)}" ${dis}
           aria-pressed="${selected.has(o.value)}">${esc(o.label)}</button>`)
-        .join("")}</div>`;
+        .join("")}</div>${add}`;
     }
     if (type === "select" && config.custom_value) {
       const list = `${prefix}-${name}-list`;
@@ -3084,6 +3124,8 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
     const editing = this._edit === section.id;
     const icon = SECTION_ICONS[section.id] || "mdi:cog-outline";
     const live = this._liveLine(section);
+    const warning = section.id === "worktime.absence" &&
+      this._settings.live?.holiday_source === false ? this.t("no_holiday_source") : "";
     const note = this._notes[section.id];
     const extra = [];
     if (section.id === "general.notifications" && this._canEdit) {
@@ -3106,6 +3148,8 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
           <ha-icon icon="mdi:pencil-outline"></ha-icon>${esc(this.t("edit"))}</button>` : ""}
       </div>
       ${section.description && editing ? `<div class="help">${esc(section.description)}</div>` : ""}
+      ${warning ? `<div class="live warning"><ha-icon icon="mdi:alert-outline"></ha-icon>
+        <span>${esc(warning)}</span></div>` : ""}
       ${live ? `<div class="live"><ha-icon icon="mdi:access-point"></ha-icon>${esc(live)}</div>` : ""}
       ${body}
       ${extra.length ? `<div class="buttons">${extra.join("")}</div>` : ""}
@@ -3192,7 +3236,22 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
       if (values.has(node.dataset.value)) values.delete(node.dataset.value);
       else values.add(node.dataset.value);
       const order = (field(name)?.options || []).map((o) => o.value);
-      this._draft[name] = order.filter((v) => values.has(v));
+      this._draft[name] = [
+        ...order.filter((v) => values.has(v)),
+        ...[...values].filter((v) => !order.includes(v)),
+      ];
+      this._schedule();
+    });
+    on("[data-field-own-add]", "click", () => {
+      this._takeOwnValues();
+      this._schedule();
+    });
+    on("[data-field-own]", "input", (node) => {
+      this._own[node.dataset.fieldOwn] = node.value; // kept when the card renders again
+    });
+    on("[data-field-own]", "keydown", (node, ev) => {
+      if (ev.key !== "Enter") return;
+      this._takeOwnValues();
       this._schedule();
     });
     on("[data-field-add]", "change", (node) => {
@@ -3233,6 +3292,7 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
     if (!section) return;
     this._edit = id;
     this._draft = { ...section.values };
+    this._own = {};
     this._errors = {};
     this._notes = {};
     this._schedule();
@@ -3260,10 +3320,21 @@ class ArbeitszeitSettingsCard extends ArbeitszeitBaseCard {
     });
   }
 
+  // Values typed into a multiple select but not added yet
+  _takeOwnValues() {
+    for (const [name, text] of Object.entries(this._own)) {
+      const value = text.trim();
+      const values = [].concat(this._draft[name] || []);
+      if (value && !values.includes(value)) this._draft[name] = [...values, value];
+    }
+    this._own = {};
+  }
+
   async _save(values = null) {
     const id = this._edit;
     const section = this._section(id);
     if (!section || this._busy) return;
+    if (!values) this._takeOwnValues();
     const payload = {};
     for (const field of section.fields) payload[field.name] = (values || this._draft)[field.name] ?? null;
     this._busy = true;
@@ -3405,6 +3476,7 @@ const SETTINGS_STYLE = `
   .subtitle { font-weight: 500; margin: 8px 0 2px; }
   .live { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.9em;
     color: var(--secondary-text-color); }
+  .live.warning { color: var(--warning-color, #ffa600); }
   dl.summary { display: grid; grid-template-columns: minmax(40%, max-content) minmax(0, 1fr); gap: 2px 12px;
     margin: 8px 0 0; font-size: 0.9em; }
   dl.summary dt { color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; }
@@ -3425,6 +3497,8 @@ const SETTINGS_STYLE = `
   .help { font-size: 0.8em; color: var(--secondary-text-color); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips:empty { display: none; }
+  .own { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .own input { max-width: 110px; }
   .chip { display: inline-flex; align-items: center; gap: 2px; }
   .chip button.icon ha-icon { --mdc-icon-size: 14px; }
   button.chip-toggle { padding: 4px 10px; font-size: 0.85em; }

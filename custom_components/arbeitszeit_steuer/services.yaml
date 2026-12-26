@@ -49,6 +49,7 @@ set_tagestyp:
             - business_trip
             - vacation
             - sick
+            - holiday
     dienstwagen_genutzt:
       example: nein
       selector:

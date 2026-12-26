@@ -38,6 +38,7 @@
         "data": {
           "workdays": "Arbeitstage",
           "holiday_calendar": "Feiertagskalender (Integration „Feiertag“)",
+          "annual_days_off": "Jedes Jahr frei",
           "absence_calendars": "Abwesenheitskalender",
           "keywords_vacation": "Stichwort Urlaub",
           "keywords_sick": "Stichwort Krank",
@@ -45,15 +46,17 @@
           "workday_entity": "Workday-Sensor (optional)"
         },
         "data_description": {
-          "holiday_calendar": "Jeder Eintrag in diesem Kalender macht den Tag frei.",
+          "holiday_calendar": "Jeder Eintrag in diesem Kalender ist ein Feiertag: kein Soll, kein Minus im Saldo.",
+          "annual_days_off": "Freie Tage, die kein Feiertag sind, z. B. Heiligabend. Weitere Tage als TT.MM. eingeben. Sie zählen wie ein Feiertag, auch rückwirkend für die letzten 12 Monate.",
           "absence_calendars": "Einträge mit den Stichworten unten setzen den Tagestyp.",
           "keywords_vacation": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“.",
-          "workday_entity": "Ist er „aus“, ist heute kein Arbeitstag."
+          "workday_entity": "Ist er „aus“, ist der Tag ein Feiertag oder kein Arbeitstag: kein Soll."
         }
       }
     },
     "error": {
-      "no_workdays": "Wähle mindestens einen Arbeitstag."
+      "no_workdays": "Wähle mindestens einen Arbeitstag.",
+      "invalid_day_off": "Gib freie Tage als TT.MM. ein, z. B. 24.12."
     },
     "abort": {
       "single_instance_allowed": "Die Integration ist bereits eingerichtet."
@@ -141,7 +144,7 @@
               "workday_entity": "Workday-Sensor (optional)"
             },
             "data_description": {
-              "workday_entity": "Ist er „aus“, ist heute kein Arbeitstag."
+              "workday_entity": "Ist er „aus“, ist der Tag ein Feiertag oder kein Arbeitstag: kein Soll."
             }
           },
           "absence": {
@@ -149,13 +152,15 @@
             "description": "Kalendereinträge setzen den Tagestyp; eine Sitzung an dem Tag hat Vorrang.",
             "data": {
               "holiday_calendar": "Feiertagskalender (Integration „Feiertag“)",
+              "annual_days_off": "Jedes Jahr frei",
               "absence_calendars": "Abwesenheitskalender",
               "keywords_vacation": "Stichwort Urlaub",
               "keywords_sick": "Stichwort Krank",
               "keywords_free": "Stichwort Frei"
             },
             "data_description": {
-              "holiday_calendar": "Jeder Eintrag in diesem Kalender macht den Tag frei.",
+              "holiday_calendar": "Jeder Eintrag in diesem Kalender ist ein Feiertag: kein Soll, kein Minus im Saldo.",
+              "annual_days_off": "Freie Tage, die kein Feiertag sind, z. B. Heiligabend. Weitere Tage als TT.MM. eingeben. Sie zählen wie ein Feiertag, auch rückwirkend für die letzten 12 Monate.",
               "absence_calendars": "Einträge mit den Stichworten unten setzen den Tagestyp.",
               "keywords_vacation": "Mehrere durch Komma trennen. Trifft am Wortanfang, z. B. „Urlaub“ auch „Urlaubstag“."
             }
@@ -300,7 +305,8 @@
     "error": {
       "no_workdays": "Wähle mindestens einen Arbeitstag.",
       "invalid_value": "Ungültiger Wert.",
-      "unknown_section": "Unbekannter Abschnitt."
+      "unknown_section": "Unbekannter Abschnitt.",
+      "invalid_day_off": "Gib freie Tage als TT.MM. ein, z. B. 24.12."
     }
   },
   "selector": {
@@ -356,7 +362,8 @@
         "office": "Büro",
         "business_trip": "Dienstreise",
         "vacation": "Urlaub",
-        "sick": "Krank"
+        "sick": "Krank",
+        "holiday": "Feiertag"
       }
     },
     "company_car": {
@@ -383,6 +390,12 @@
         "homeoffice": "Homeoffice",
         "office": "Büro",
         "business_trip": "Dienstreise"
+      }
+    },
+    "annual_days_off": {
+      "options": {
+        "christmas_eve": "Heiligabend (24.12.)",
+        "new_years_eve": "Silvester (31.12.)"
       }
     }
   },
@@ -450,7 +463,8 @@
           "office": "Büro",
           "business_trip": "Dienstreise",
           "vacation": "Urlaub",
-          "sick": "Krank"
+          "sick": "Krank",
+          "holiday": "Feiertag"
         }
       }
     },

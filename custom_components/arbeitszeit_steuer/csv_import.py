@@ -49,6 +49,8 @@ DAY_TYPE_BY_LABEL = {
     "vacation": DayType.VACATION,
     "krank": DayType.SICK,
     "sick": DayType.SICK,
+    "feiertag": DayType.HOLIDAY,
+    "holiday": DayType.HOLIDAY,
 }
 
 FORMAT_SESSIONS = "sessions"

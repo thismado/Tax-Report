@@ -48,6 +48,7 @@ _TEXTS: Final = {
         DayType.VACATION: "Urlaub",
         DayType.SICK: "Krank",
         DayType.FREE: "Frei",
+        DayType.HOLIDAY: "Feiertag",
     },
     "en": {
         "not_running": "Not clocked in",
@@ -66,6 +67,7 @@ _TEXTS: Final = {
         DayType.VACATION: "Vacation",
         DayType.SICK: "Sick",
         DayType.FREE: "Free",
+        DayType.HOLIDAY: "Holiday",
     },
 }
 
@@ -113,7 +115,7 @@ def today_mode(data: ArbeitszeitData) -> str:
     """Option of the select "Heute" (``TODAY_MODES``).
 
     The running session's location, else an absence (vacation/sick/free, set
-    or from a calendar), else ``free`` on public holidays and days off, else
+    or from a calendar), else ``free`` on holidays and days off, else
     ``off`` (not clocked in).
     """
     if (session := data.open_session) is not None:
@@ -121,7 +123,7 @@ def today_mode(data: ArbeitszeitData) -> str:
     status = data.status
     if status.absence is not None:
         return status.absence.value
-    if status.holiday or not status.scheduled:
+    if not status.scheduled:
         return DayType.FREE.value
     return TODAY_OFF
 
@@ -143,9 +145,10 @@ def status_info(data: ArbeitszeitData, language: str | None) -> dict[str, Any]:
     elif summary.sessions:
         line_1 = t["done_at"].format(time=_clock(summary.sessions[-1].end))
         short = f"{t['done']} · {work}"
-    elif (status := data.status).holiday or status.absence or not status.scheduled:
-        # public holiday, vacation/sick/free (set or from a calendar), weekend
-        line_1 = status.holiday or t[status.absence or DayType.FREE]
+    elif (status := data.status).absence or not status.scheduled:
+        # holiday, vacation/sick/free (set or from a calendar), weekend
+        off = DayType.HOLIDAY if summary.day_type == DayType.HOLIDAY else DayType.FREE
+        line_1 = status.holiday or t[status.absence or off]
         short = line_1
     else:
         line_1 = t["not_running"]

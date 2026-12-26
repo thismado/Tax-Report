@@ -281,6 +281,16 @@ const fill = (page, id, selector, value) =>
     },
     { id, selector, value }
   );
+// typing: only "input" events, "change" follows when the field is left
+const type = (page, id, selector, value) =>
+  page.evaluate(
+    ({ id, selector, value }) => {
+      const input = document.getElementById(id).shadowRoot.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event("input"));
+    },
+    { id, selector, value }
+  );
 const lastCall = (page) => page.evaluate(() => window.calls[window.calls.length - 1]);
 const settle = (page) => page.waitForTimeout(50);
 const lastService = (page) =>
@@ -716,6 +726,17 @@ async function testSettingsGerman(page) {
   await click(page, "settings-card", "[data-edit='worktime.absence']");
   content = await text(page, "settings-card");
   assert.match(content, /Kalendereinträge setzen den Tagestyp/);
+  // days off every year: known days as chips, others typed as TT.MM.
+  await click(page, "settings-card", "[data-field-multi=annual_days_off][data-value=new_years_eve]");
+  await settle(page);
+  await type(page, "settings-card", "[data-field-own=annual_days_off]", "15.8.");
+  await click(page, "settings-card", "[data-field-own-add=annual_days_off]");
+  await settle(page);
+  assert.match(await text(page, "settings-card"), /Heiligabend \(24\.12\.\)\s*Silvester \(31\.12\.\)\s*15\.8\./);
+  await click(page, "settings-card", "[data-field-multi=annual_days_off][data-value=christmas_eve]");
+  await settle(page);
+  // typed, but not added: saved as well
+  await type(page, "settings-card", "[data-field-own=annual_days_off]", "1.8.");
   await fill(page, "settings-card", "[data-field=keywords_vacation]", "");
   await fill(page, "settings-card", "[data-field=keywords_free]", "Gleittag");
   await click(page, "settings-card", "[data-field-drop=absence_calendars]");
@@ -733,7 +754,9 @@ async function testSettingsGerman(page) {
   assert.deepEqual(call, {
     type: "arbeitszeit_steuer/settings/update", section: "worktime.absence",
     values: {
-      holiday_calendar: "calendar.feiertage", absence_calendars: ["calendar.feiertage"],
+      holiday_calendar: "calendar.feiertage",
+      annual_days_off: ["christmas_eve", "new_years_eve", "15.8.", "1.8."],
+      absence_calendars: ["calendar.feiertage"],
       keywords_vacation: null, keywords_sick: "krank", keywords_free: "Gleittag",
     },
     language: "de",
@@ -1055,6 +1078,100 @@ async function testImportErrors(page) {
   assert.equal(await has(page, "[data-imp-apply]"), false);
 }
 
+async function testHolidays(page) {
+  await setup(page, "de");
+  // status card: name of the holiday, "Frei" explains itself
+  await page.evaluate(() => {
+    window.pushMap({
+      ...window.lastMap, workday_today: "binary_sensor.arbeitszeit_heute_arbeitstag",
+    });
+    window.setHass({
+      states: {
+        ...window.hass.states,
+        "sensor.arbeitszeit_aktuelle_sitzung": { state: "unknown", attributes: {} },
+        "select.arbeitszeit_heute": { state: "free", attributes: {} },
+        "select.arbeitszeit_tagestyp_heute": {
+          state: "holiday", attributes: { gesetzt: "automatic" },
+        },
+        "binary_sensor.arbeitszeit_heute_arbeitstag": {
+          state: "off", attributes: { grund: "holiday", feiertag: "Heiligabend <b>" },
+        },
+      },
+    });
+  });
+  await settle(page);
+  assert.match(await text(page, "status-card"), /Tag: Automatisch \(Feiertag: Heiligabend <b>\)/);
+  const freeButton = () => page.evaluate(() => {
+    const node = document.getElementById("status-card").shadowRoot
+      .querySelector("[data-absence=free]");
+    return [node.textContent.trim(), node.title, node.disabled];
+  });
+  assert.deepEqual(await freeButton(), ["Feiertag", "", true]);
+  await page.evaluate(() => window.setHass({
+    states: {
+      ...window.hass.states,
+      "select.arbeitszeit_heute": { state: "off", attributes: {} },
+      "select.arbeitszeit_tagestyp_heute": { state: "free", attributes: { gesetzt: "automatic" } },
+    },
+  }));
+  await settle(page);
+  assert.deepEqual(await freeButton(), ["Frei", "Frei (Gleittag, zählt ins Minus)", false]);
+
+  // correction card: shown in the sums and in the tab "Tagestyp"
+  const showDay = async (day) => {
+    await page.evaluate((day) => (window.dayData = { ...window.dayData, ...day }), day);
+    await fill(page, "correction-card", "[data-date]", day.date);
+    await settle(page);
+  };
+  await showDay({
+    date: "2026-12-24", today: false, sessions: [], breaks: [], open_session: null,
+    day_type: "holiday", holiday: "Heiligabend", company_car_used: null,
+    scheduled_workday: false, target_minutes: 0, net_minutes: 0, gross_minutes: 0,
+  });
+  await click(page, "correction-card", "[data-tab=sessions]");
+  await settle(page);
+  assert.match(await text(page, "correction-card"), /Soll 0:00 h? ?.*Feiertag: Heiligabend/);
+  await click(page, "correction-card", "[data-tab=day_type]");
+  await settle(page);
+  const correction = await text(page, "correction-card");
+  assert.match(correction, /aktuell: Feiertag: Heiligabend/);
+  assert.match(correction, /Krank\s*Feiertag\s*Frei \(Gleittag, zählt ins Minus\)/);
+  // a holiday without any source is set by hand
+  await fill(page, "correction-card", "[name=typ]", "holiday");
+  await click(page, "correction-card", "[data-save-day-type]");
+  await settle(page);
+  const { service, service_data: data } = await lastService(page);
+  assert.equal(service, "set_tagestyp");
+  assert.equal(data.typ, "holiday");
+  // work on a holiday: the location first
+  await showDay({ date: "2026-12-31", day_type: "homeoffice", holiday: "Silvester" });
+  assert.match(await text(page, "correction-card"), /aktuell: Homeoffice · Feiertag: Silvester/);
+  if (SCREENSHOTS) {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.screenshot({ path: path.join(SCREENSHOTS, "cards-holiday-de.png"), fullPage: true });
+  }
+
+  // settings: a hint as long as public holidays cannot be recognized
+  const hint = /Weder Feiertagskalender noch Workday-Sensor gewählt/;
+  await addSettingsCard(page, "de");
+  assert.doesNotMatch(await text(page, "settings-card"), hint);
+  await page.evaluate(() => {
+    const data = { ...window.settingsData };
+    data.live = { ...data.live, holiday_source: false };
+    const card = document.getElementById("settings-card");
+    card._settings = data;
+    card._render();
+  });
+  assert.match(await text(page, "settings-card"), hint);
+  if (SCREENSHOTS) {
+    await click(page, "settings-card", "[data-edit='worktime.absence']");
+    await settle(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOTS, "settings-holiday-de.png"), fullPage: true,
+    });
+  }
+}
+
 (async () => {
   if (SCREENSHOTS) fs.mkdirSync(SCREENSHOTS, { recursive: true });
   const browser = await chromium.launch();
@@ -1063,7 +1180,7 @@ async function testImportErrors(page) {
   const tests = [
     testGerman, testEnglish, testEmptySuggestions,
     testSettingsGerman, testSettingsEnglish, testSettingsReadOnly,
-    testImport, testImportAssign, testImportErrors,
+    testImport, testImportAssign, testImportErrors, testHolidays,
   ];
   for (const test of tests) {
     try {

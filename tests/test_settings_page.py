@@ -19,6 +19,7 @@ from custom_components.arbeitszeit_steuer.config_flow import PAGES
 from custom_components.arbeitszeit_steuer.const import (
     CONF_DAILY_TARGET_HOURS,
     CONF_DISTANCE_KM,
+    CONF_HOLIDAY_CALENDAR,
     CONF_LAPTOP_ENTITY,
     CONF_NOTIFY_SERVICE,
     CONF_TAX_OVERRIDES,
@@ -340,6 +341,38 @@ async def test_subscription_follows_changes(
         "mon",
         "tue",
     ]
+
+
+async def test_answer_is_not_older_than_the_push(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client,
+) -> None:
+    """The saved values come with the answer, pushed settings only after it."""
+    real = dt_util.utcnow()
+    await setup_integration()
+    client = await _client(hass_ws_client, hass, freezer, real)
+    msg = await _call(client, type="arbeitszeit_steuer/subscribe_settings")
+    assert msg["success"]
+    assert (await client.receive_json())["event"]["live"]["holiday_source"] is False
+    for section, values in (
+        ("worktime.absence", {CONF_HOLIDAY_CALENDAR: "calendar.feiertage"}),  # reloads
+        ("worktime.target", {CONF_DAILY_TARGET_HOURS: 7}),  # live
+    ):
+        # the next message is the answer, not the push
+        msg = await _call(
+            client, type="arbeitszeit_steuer/settings/update", section=section, values=values
+        )
+        assert msg["type"] == "result"
+        assert msg["result"]["settings"]["live"]["holiday_source"] is True
+        await hass.async_block_till_done()
+        # asking again: the push is already waiting in front of the new answer
+        msg = await _call(client, type="arbeitszeit_steuer/settings")
+        assert msg["type"] == "event"
+        assert msg["event"]["live"]["holiday_source"] is True
+        assert values.items() <= _section(msg["event"], section)["values"].items()
+        assert (await client.receive_json())["type"] == "result"
 
 
 async def test_test_notification(

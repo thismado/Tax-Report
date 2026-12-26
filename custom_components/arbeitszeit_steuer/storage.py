@@ -42,6 +42,8 @@ EMPTY_STATE: dict[str, Any] = {
     "imports": [],
     # assignments made by the user: header → role, label → location
     "import_assignments": {"columns": {}, "locations": {}},
+    # options the closed days were last checked for holidays with (part → value)
+    "holiday_sources": None,
 }
 
 

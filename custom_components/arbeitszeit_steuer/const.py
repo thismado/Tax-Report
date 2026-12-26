@@ -37,6 +37,7 @@ class DayType(StrEnum):
     BUSINESS_TRIP = "business_trip"
     VACATION = "vacation"
     SICK = "sick"
+    HOLIDAY = "holiday"
 
 
 # Options of the select "Heute": a location, not clocked in, or an absence
@@ -52,9 +53,11 @@ TODAY_MODES: Final = (
 )
 
 WORK_DAY_TYPES: Final = frozenset({DayType.HOMEOFFICE, DayType.OFFICE, DayType.BUSINESS_TRIP})
+# Reset by work on that day. A holiday is none of them: it stays a holiday when
+# work is done on it, so all working time counts as overtime.
 ABSENCE_DAY_TYPES: Final = frozenset({DayType.FREE, DayType.VACATION, DayType.SICK})
 
-# Office > business trip > home office > free/vacation/sick
+# Office > business trip > home office > free/vacation/sick/holiday
 DAY_TYPE_PRIORITY: Final = {
     DayType.OFFICE: 3,
     DayType.BUSINESS_TRIP: 2,
@@ -62,6 +65,7 @@ DAY_TYPE_PRIORITY: Final = {
     DayType.FREE: 0,
     DayType.VACATION: 0,
     DayType.SICK: 0,
+    DayType.HOLIDAY: 0,
 }
 
 LOCATION_TO_DAY_TYPE: Final = {
@@ -83,6 +87,7 @@ DAY_TYPE_LABELS: Final = {
     DayType.BUSINESS_TRIP: "Dienstreise",
     DayType.VACATION: "Urlaub",
     DayType.SICK: "Krank",
+    DayType.HOLIDAY: "Feiertag",
 }
 
 
@@ -122,6 +127,8 @@ CONF_DASHBOARD_PATH: Final = "dashboard_path"
 
 CONF_WORKDAYS: Final = "workdays"
 CONF_HOLIDAY_CALENDAR: Final = "holiday_calendar"
+# days off every year that are no public holidays (see logic/days_off.py)
+CONF_ANNUAL_DAYS_OFF: Final = "annual_days_off"
 CONF_ABSENCE_CALENDARS: Final = "absence_calendars"
 CONF_KEYWORDS_VACATION: Final = "keywords_vacation"
 CONF_KEYWORDS_SICK: Final = "keywords_sick"
@@ -201,6 +208,7 @@ DEFAULT_OPTIONS: Final[dict] = {
     CONF_EVENING_TIME: "21:00:00",
     CONF_DASHBOARD_PATH: "/arbeitszeit-steuer/0",
     CONF_WORKDAYS: ["mon", "tue", "wed", "thu", "fri"],
+    CONF_ANNUAL_DAYS_OFF: [],
     CONF_ABSENCE_CALENDARS: [],
     CONF_KEYWORDS_VACATION: "Urlaub",
     CONF_KEYWORDS_SICK: "krank",
