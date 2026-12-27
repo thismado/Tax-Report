@@ -215,6 +215,8 @@ Homeoffice-Pauschale, Entfernungspauschale, geldwerter Vorteil 0,03 % und
 | Sensor | Bedeutung |
 | --- | --- |
 | `…_dienstreisen` | Anzahl der Reisen; Attribute `eintaegig`, `mehrtaegig`, `tage_teilpauschale` (14 €), `tage_vollpauschale` (28 €), `tage_dreimonatsfrist_abgelaufen`, `laufende_reise_seit`; im laufenden Jahr auch `dreimonatsfristen` (laufende Fristen mit `ort`, `beginn`, `ende`, `abgelaufen`, `letzter_tag_vor_ort`, `neubeginn_ab`) |
+| `…_urlaubstage` | Nur geplante Arbeitstage: Wochenenden und [Feiertage](#feiertage) im Urlaub zählen nicht, auch wenn sie im Kalender oder von Hand als Urlaub eingetragen sind. Es zählen ganze Tage |
+| `…_krankheitstage` | Alle als krank eingetragenen Kalendertage, auch am Wochenende |
 | `…_verpflegungspauschalen` | Pauschalen nach Kürzung für Mahlzeiten (€); Attribute `pauschalen`, `kuerzungen`, `erstattet`, `absetzbar`, `laufende_reise_seit` |
 
 ## Erkennung und Vorschläge
@@ -565,6 +567,8 @@ Feiertag erkannt wird, braucht die Integration mindestens eine dieser Quellen:
   Assistant lief.
 - Wähle in der Integration „Feiertag“ keine Kategorie für Schulferien, sonst
   zählt jeder Ferientag als Feiertag.
+- Fällt ein Feiertag in den **Urlaub**, zeigt der Tag weiter „Urlaub“, kostet
+  aber keinen Urlaubstag.
 - Halbe freie Tage gibt es nicht.
 - Die Auswahl „Heute“ zeigt an Feiertagen weiter `free`. „Tagestyp heute“
   zeigt `holiday`.

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, tzinfo
 from typing import NamedTuple
@@ -432,11 +432,18 @@ class Ledger:
         self,
         year: int,
         settings: DaySettings,
+        scheduled: Callable[[date], bool],
         until: date | None = None,
         open_session: OpenSession | None = None,
         now: datetime | None = None,
     ) -> YearCounts:
-        """Count day types of ``year`` (up to and including ``until``)."""
+        """Count day types of ``year`` (up to and including ``until``).
+
+        Only scheduled workdays take a vacation day; weekends and holidays
+        within a vacation do not. The closing record knows the workdays of
+        that time, ``scheduled`` answers for days without one. Sick days are
+        calendar days.
+        """
         counts = defaultdict(int)
         days = {d for d in self.days() if d.year == year}
         if open_session is not None and now is not None:
@@ -457,7 +464,9 @@ class Ledger:
                 case DayType.BUSINESS_TRIP:
                     counts["business_trip_days"] += 1
                 case DayType.VACATION:
-                    counts["vacation_days"] += 1
+                    closing = self.closing(day)
+                    if closing.scheduled_workday if closing else scheduled(day):
+                        counts["vacation_days"] += 1
                 case DayType.SICK:
                     counts["sick_days"] += 1
         return YearCounts(**counts)

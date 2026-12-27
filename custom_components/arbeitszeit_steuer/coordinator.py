@@ -1456,7 +1456,12 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         today = now.date()
         settings = self.settings
         counts = self.ledger.year_counts(
-            year, settings.day_settings, until=today, open_session=open_session, now=now
+            year,
+            settings.day_settings,
+            lambda day: self.workday.status(day).scheduled,
+            until=today,
+            open_session=open_session,
+            now=now,
         )
         params = settings.tax_parameters(year)
         months = today.month if year == today.year else (12 if year < today.year else 0)

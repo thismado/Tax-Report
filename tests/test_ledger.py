@@ -21,6 +21,7 @@ from custom_components.arbeitszeit_steuer.models import (
     DayClosingEntry,
     DayFlagEntry,
     DayTypeEntry,
+    JournalEntry,
     OdometerEntry,
     OpenSession,
     SessionEntry,
@@ -194,6 +195,11 @@ def test_odometer_values() -> None:
     assert (summary.odometer_start, summary.odometer_end) == (12000.0, 12050.0)
 
 
+def _weekday(day: date) -> bool:
+    """Monday to Friday."""
+    return day.weekday() < 5
+
+
 def test_year_counts() -> None:
     """Counters for the tax evaluation."""
     d2, d3, d4, d5, d6 = (date(2026, 3, n) for n in (2, 3, 4, 5, 6))
@@ -209,22 +215,43 @@ def test_year_counts() -> None:
             _session(8, 0, 16, 0, Location.HOMEOFFICE, day=date(2025, 12, 30)),
         ],
     )
-    counts = ledger.year_counts(2026, SETTINGS)
+    counts = ledger.year_counts(2026, SETTINGS, _weekday)
     assert counts.office_days == 2
     assert counts.company_car_trips == 1
     assert counts.home_office_days == 1
     assert counts.business_trip_days == 1
     assert counts.vacation_days == 1
-    assert ledger.year_counts(2026, SETTINGS, until=d3).office_days == 2
-    assert ledger.year_counts(2026, SETTINGS, until=d2).office_days == 1
-    assert ledger.year_counts(2025, SETTINGS).home_office_days == 1
+    assert ledger.year_counts(2026, SETTINGS, _weekday, until=d3).office_days == 2
+    assert ledger.year_counts(2026, SETTINGS, _weekday, until=d2).office_days == 1
+    assert ledger.year_counts(2025, SETTINGS, _weekday).home_office_days == 1
+
+
+def test_vacation_days_are_workdays() -> None:
+    """Weekends and holidays take no vacation day, sick days are calendar days."""
+    days = [date(2026, 4, n) for n in range(2, 9)]  # Thursday to Wednesday with Easter
+    entries: list[JournalEntry] = [DayTypeEntry(day=d, day_type=DayType.VACATION) for d in days]
+
+    def scheduled(day: date) -> bool:
+        return _weekday(day) and day.day not in (3, 6)
+
+    assert Ledger(TZ, entries).year_counts(2026, SETTINGS, scheduled).vacation_days == 3
+    # a closed day keeps the workdays of that time: Tuesday was no workday then
+    entries += [
+        DayClosingEntry(day=days[0], day_type=DayType.VACATION, scheduled_workday=True),
+        DayClosingEntry(day=days[5], day_type=DayType.VACATION, scheduled_workday=False),
+    ]
+    assert Ledger(TZ, entries).year_counts(2026, SETTINGS, scheduled).vacation_days == 2
+    assert Ledger(TZ, entries).year_counts(2026, SETTINGS, lambda _: False).vacation_days == 1
+
+    sick = [DayTypeEntry(day=d, day_type=DayType.SICK) for d in days]
+    assert Ledger(TZ, sick).year_counts(2026, SETTINGS, scheduled).sick_days == 7
 
 
 def test_year_counts_include_open_session_today() -> None:
     """Today counts as soon as a session is running."""
     ledger = Ledger(TZ)
     open_session = OpenSession(start=_at(8), location=Location.HOMEOFFICE, source=Source.LAPTOP)
-    counts = ledger.year_counts(2026, SETTINGS, open_session=open_session, now=_at(9))
+    counts = ledger.year_counts(2026, SETTINGS, _weekday, open_session=open_session, now=_at(9))
     assert counts.home_office_days == 1
 
 

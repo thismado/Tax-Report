@@ -23,6 +23,7 @@ from custom_components.arbeitszeit_steuer.const import (
     CONF_ANNUAL_DAYS_OFF,
     CONF_HOLIDAY_CALENDAR,
     CONF_WORKDAY_ENTITY,
+    CONF_WORKDAYS,
     DOMAIN,
     DayType,
     Location,
@@ -519,6 +520,52 @@ async def test_today_select_and_counts(
     await tick("2026-04-07T08:35:00+02:00")
     await entry.runtime_data.async_set_day_type(date(2026, 4, 7), DayType.HOLIDAY)
     assert hass.states.get("sensor.arbeitszeit_kurzstatus").state == "Feiertag"
+
+
+async def test_vacation_days_over_easter(
+    hass: HomeAssistant,
+    setup_integration: SetupIntegration,
+    tick: Tick,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A vacation takes no vacation days on weekends and holidays, also afterwards."""
+    hass.config.language = "de"
+    vacation = [(date(2026, 4, day), "Urlaub") for day in range(2, 9)]  # Thursday to Wednesday
+    monkeypatch.setitem(EVENTS, "calendar.urlaub", vacation)
+    await _add_calendar(hass)
+    await _add_calendar(hass, "calendar.urlaub")
+    entry = await setup_integration(
+        at="2026-04-02T08:00:00+02:00", **{CONF_ABSENCE_CALENDARS: ["calendar.urlaub"]}
+    )
+
+    def vacation_days() -> int:
+        return int(hass.states.get("sensor.steuer_laufendes_jahr_urlaubstage").state)
+
+    counted = []
+    for day in range(2, 9):
+        await tick(f"2026-04-0{day}T12:35:00+02:00")
+        counted.append(vacation_days())
+        await tick(f"2026-04-0{day}T23:55:00+02:00")
+        assert vacation_days() == counted[-1]
+        await tick(f"2026-04-0{day + 1}T00:00:00+02:00")
+    # holidays are not known yet
+    assert counted == [1, 2, 2, 2, 3, 4, 5]
+
+    await _set_options(hass, entry, **{CONF_HOLIDAY_CALENDAR: "calendar.feiertage"})
+    assert vacation_days() == 3
+    # the days are still shown as vacation and the balance is neutral
+    for day, _ in vacation:
+        closing = entry.runtime_data.ledger.closing(day)
+        assert (closing.day_type, closing.saldo_minutes) == (DayType.VACATION, 0)
+
+    # another day by hand, then it becomes a day off every year
+    await entry.runtime_data.async_set_day_type(date(2026, 4, 9), DayType.VACATION)
+    assert vacation_days() == 4
+    await _set_options(hass, entry, **{CONF_ANNUAL_DAYS_OFF: ["09.04."]})
+    assert vacation_days() == 3
+    # fewer workdays from now on: the past vacation stays as it was
+    await _set_options(hass, entry, **{CONF_WORKDAYS: ["mon", "tue", "wed"]})
+    assert vacation_days() == 3
 
 
 async def test_import_before_installation(
