@@ -174,13 +174,15 @@ class DayTypeEntry(JournalEntry):
 
     ``day_type`` ``None`` means automatic (derived from the sessions).
     Entries with source ``calendar`` form a separate track; a manual choice
-    always wins over the calendar.
+    always wins over the calendar. The other fields belong to that track.
     """
 
     KIND: ClassVar[str] = "day_type"
 
     day_type: DayType | None = None
-    holiday: str | None = None  # name of the public holiday (calendar track)
+    holiday: str | None = None  # name of the public holiday
+    day_off: str | None = None  # name of a day off every year (option)
+    no_workday: bool = False  # the workday sensor was off on a configured weekday
 
     _ENUM_FIELDS: ClassVar[dict[str, type[StrEnum]]] = {
         "source": Source,
@@ -241,7 +243,7 @@ class DayClosingEntry(JournalEntry):
     revision: int = 1
     day_type: DayType = DayType.FREE
     overridden_day_type: DayType | None = None
-    scheduled_workday: bool = False  # configured weekday and no public holiday
+    scheduled_workday: bool = False  # configured weekday and no holiday
     holiday: str | None = None
     gross_minutes: int = 0
     gap_minutes: int = 0

@@ -335,7 +335,7 @@
       "required": false,
       "optional": true,
       "label": "Workday-Sensor (optional)",
-      "description": "Ist er „aus“, ist heute kein Arbeitstag."
+      "description": "Ist er „aus“, ist der Tag ein Feiertag oder kein Arbeitstag: kein Soll."
      }
     ],
     "values": {
@@ -368,7 +368,37 @@
       "required": false,
       "optional": true,
       "label": "Feiertagskalender (Integration „Feiertag“)",
-      "description": "Jeder Eintrag in diesem Kalender macht den Tag frei."
+      "description": "Jeder Eintrag in diesem Kalender ist ein Feiertag: kein Soll, kein Minus im Saldo."
+     },
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "christmas_eve",
+         "new_years_eve"
+        ],
+        "translation_key": "annual_days_off",
+        "multiple": true,
+        "custom_value": true,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "annual_days_off",
+      "required": false,
+      "optional": true,
+      "label": "Jedes Jahr frei",
+      "description": "Freie Tage, die kein Feiertag sind, z. B. Heiligabend. Weitere Tage als TT.MM. eingeben. Sie zählen wie ein Feiertag, auch rückwirkend für die letzten 12 Monate.",
+      "options": [
+       {
+        "value": "christmas_eve",
+        "label": "Heiligabend (24.12.)"
+       },
+       {
+        "value": "new_years_eve",
+        "label": "Silvester (31.12.)"
+       }
+      ]
      },
      {
       "selector": {
@@ -426,6 +456,7 @@
     ],
     "values": {
      "holiday_calendar": "calendar.feiertage",
+     "annual_days_off": [],
      "absence_calendars": [
       "calendar.urlaub"
      ],
@@ -1418,6 +1449,7 @@
     "person_state": "home",
     "inside": false
    },
+   "holiday_source": true,
    "target_reached": "2026-03-02T16:30:00+01:00"
   },
   "dashboard_path": "/arbeitszeit-steuer/0"
@@ -1758,7 +1790,7 @@
       "required": false,
       "optional": true,
       "label": "Workday sensor (optional)",
-      "description": "If it is off, today is no working day."
+      "description": "If it is \"off\", the day is a holiday or no workday: no target."
      }
     ],
     "values": {
@@ -1791,7 +1823,37 @@
       "required": false,
       "optional": true,
       "label": "Holiday calendar (Holiday integration)",
-      "description": "Every event in this calendar makes the day free."
+      "description": "Every entry in this calendar is a holiday: no target, no minus in the balance."
+     },
+     {
+      "selector": {
+       "select": {
+        "options": [
+         "christmas_eve",
+         "new_years_eve"
+        ],
+        "translation_key": "annual_days_off",
+        "multiple": true,
+        "custom_value": true,
+        "mode": "dropdown",
+        "sort": false
+       }
+      },
+      "name": "annual_days_off",
+      "required": false,
+      "optional": true,
+      "label": "Off every year",
+      "description": "Days off that are no public holidays, e.g. Christmas Eve. Enter other days as DD.MM. They count like a holiday, also for the last 12 months.",
+      "options": [
+       {
+        "value": "christmas_eve",
+        "label": "Christmas Eve (24.12.)"
+       },
+       {
+        "value": "new_years_eve",
+        "label": "New Year's Eve (31.12.)"
+       }
+      ]
      },
      {
       "selector": {
@@ -1849,6 +1911,7 @@
     ],
     "values": {
      "holiday_calendar": "calendar.feiertage",
+     "annual_days_off": [],
      "absence_calendars": [
       "calendar.urlaub"
      ],
@@ -2841,6 +2904,7 @@
     "person_state": "home",
     "inside": false
    },
+   "holiday_source": true,
    "target_reached": "2026-03-02T16:30:00+01:00"
   },
   "dashboard_path": "/arbeitszeit-steuer/0"

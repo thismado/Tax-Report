@@ -20,6 +20,7 @@ import voluptuous as vol
 
 from .const import (
     CONF_ABSENCE_CALENDARS,
+    CONF_ANNUAL_DAYS_OFF,
     CONF_BREAK_AUTO,
     CONF_BREAK_MINUTES_1,
     CONF_BREAK_MINUTES_2,
@@ -71,6 +72,7 @@ from .const import (
 )
 from .dashboard import DASHBOARD_URL_PATH, SETTINGS_VIEW_PATH
 from .logic.breaks import work_needed_for_target
+from .logic.days_off import KNOWN_DAYS, normalize_days_off, parse_day_off
 from .logic.time_input import format_hhmm
 from .settings import Settings
 from .tax_params import OVERRIDABLE_FIELDS, default_parameters, get_tax_parameters
@@ -180,6 +182,9 @@ def _absence_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Optional(CONF_HOLIDAY_CALENDAR): _entity("calendar"),
+            vol.Optional(CONF_ANNUAL_DAYS_OFF): _select(
+                list(KNOWN_DAYS), "annual_days_off", multiple=True, custom=True
+            ),
             vol.Optional(CONF_ABSENCE_CALENDARS): _entity("calendar", multiple=True),
             vol.Optional(CONF_KEYWORDS_VACATION): _TEXT,
             vol.Optional(CONF_KEYWORDS_SICK): _TEXT,
@@ -319,6 +324,8 @@ def _apply(options: dict[str, Any], schema: vol.Schema, user_input: dict[str, An
         value = user_input[name]
         if name in _INT_KEYS and value is not None:
             value = int(value)
+        if name == CONF_ANNUAL_DAYS_OFF:
+            value = normalize_days_off(value or [])
         options[name] = value
 
 
@@ -374,14 +381,15 @@ class ArbeitszeitConfigFlow(ConfigFlow, domain=DOMAIN):
         schema = _workday_schema()
         errors: dict[str, str] = {}
         if user_input is not None:
-            if not user_input.get(CONF_WORKDAYS):
-                errors[CONF_WORKDAYS] = "no_workdays"
-            else:
+            errors = check_section("workdays", user_input) or check_section("absence", user_input)
+            if not errors:
                 _apply(self._options, schema, user_input)
                 return self.async_create_entry(title="Arbeitszeit", data={}, options=self._options)
         return self.async_show_form(
             step_id="workday",
-            data_schema=self.add_suggested_values_to_schema(schema, self._options),
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {**self._options, **(user_input or {})}
+            ),
             errors=errors,
         )
 
@@ -449,6 +457,10 @@ def check_section(key: str, values: Mapping[str, Any]) -> dict[str, str]:
     """Checks beyond the schema of a section: field → error key."""
     if key == "workdays" and not values.get(CONF_WORKDAYS):
         return {CONF_WORKDAYS: "no_workdays"}
+    if key == "absence" and any(
+        parse_day_off(value) is None for value in values.get(CONF_ANNUAL_DAYS_OFF) or []
+    ):
+        return {CONF_ANNUAL_DAYS_OFF: "invalid_day_off"}
     return {}
 
 

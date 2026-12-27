@@ -60,8 +60,10 @@ iOS-Kurzbefehl, eine Numbers-Tabelle und ein YAML-Paket.
 - **Tagessoll** (Standard 8 h), „Soll erreicht um“ und **Gleitzeitsaldo** für
   Woche, Monat und Jahr.
 - **Arbeitstage** aus Wochentagen, dem Kalender der Integration „Feiertag“,
+  festen freien Tagen wie Heiligabend und Silvester,
   Abwesenheitskalendern (Urlaub, Krank, Frei) und optional einem
-  Workday-Sensor.
+  Workday-Sensor. **Feiertage** verringern den Saldo nicht, auch wenn sie erst
+  nachträglich erkannt werden.
 - **Dienstwagen**: Ankunft und Abfahrt am Büro (Tracker des Fahrzeugs),
   Kilometerstand, Rad-Tage per Klick ausnehmen.
 - **Steuer** für das laufende Jahr und das Vorjahr als feste Sensoren.
@@ -142,8 +144,9 @@ Steuer“.** Der Assistent hat drei Schritte:
 2. **Benachrichtigungen**: Notify-Dienst der Companion-App, Uhrzeit für
    „Vergessen?“, Stunden bis eine Sitzung als vergessen gilt, Erinnerung an
    unbeantwortete Vorschläge, Abendfrage.
-3. **Arbeitstag & Abwesenheit**: Arbeitstage, Feiertagskalender,
-   Abwesenheitskalender mit Stichworten, optional Workday-Sensor.
+3. **Arbeitstag & Abwesenheit**: Arbeitstage, Feiertagskalender, feste freie
+   Tage („Jedes Jahr frei“), Abwesenheitskalender mit Stichworten, optional
+   Workday-Sensor.
 
 Nach dem letzten Schritt legt die Integration das [Dashboard](#dashboard)
 „Arbeitszeit“ an.
@@ -157,7 +160,7 @@ Abschnitte geteilt:
 | Menüpunkt | Abschnitte |
 | --- | --- |
 | Allgemein | **Person & Arbeitsweg** (Person, Entfernung) · **Benachrichtigungen** (Dienst der Companion-App, „Vergessen?“, Erinnerung, Abendfrage) · **Dashboard** (Ziel der Links) |
-| Arbeitszeit & Arbeitstage | **Tagessoll & Pausen** (zeigt die Anwesenheit inkl. Pause) · **Arbeitstage** (Wochentage, Workday-Sensor) · **Feiertage & Abwesenheit** (Kalender, Stichworte) |
+| Arbeitszeit & Arbeitstage | **Tagessoll & Pausen** (zeigt die Anwesenheit inkl. Pause) · **Arbeitstage** (Wochentage, Workday-Sensor) · **Feiertage & Abwesenheit** (Kalender, „Jedes Jahr frei“, Stichworte) |
 | Erkennung | **Homeoffice – Laptop** (mit Live-Prüfung) · **Büro – Zone** · **Dienstreise** (Kalender, Stichwort, Entfernungsregel) |
 | Dienstwagen & Steuer | **Dienstwagen** (Position, Kilometerstand, Adress-Sensor, Listenpreis, E-Auto-Faktor) · **Dienstreisen und Verpflegung** (Erstattung durch den Arbeitgeber, Frühstück bei Übernachtung) · **Steuerparameter anpassen**: Jahr wählen, danach folgt die Seite mit den Sätzen inkl. Verpflegungspauschalen |
 | Aktionen je Ort | je Ort ein Abschnitt: Lichter, Schalter, Szenen, Skripte bei Start und Ende |
@@ -179,7 +182,7 @@ trotzdem (siehe [Dashboard](#dashboard)).
 | `switch.arbeitszeit_arbeit_aktiv` | Ein = eingestempelt (am gewählten Ort), Aus = ausstempeln |
 | `select.arbeitszeit_heute` | Eine Wahl für heute: Ort startet oder wechselt die Sitzung, „Nicht eingestempelt“ stempelt aus, Urlaub/Krank/Frei stempelt aus und trägt den Tag ein. Zeigt den aktuellen Stand |
 | `select.arbeitszeit_arbeitsort` | Ort der laufenden bzw. nächsten Sitzung; Wechsel startet eine neue Sitzung |
-| `select.arbeitszeit_tagestyp_heute` | Automatisch, Homeoffice, Büro, Dienstreise, Urlaub, Krank, Frei |
+| `select.arbeitszeit_tagestyp_heute` | Automatisch, Homeoffice, Büro, Dienstreise, Urlaub, Krank, Feiertag, Frei |
 | `switch.arbeitszeit_stempel_homeoffice` / `_buro` / `_dienstreise` | Für Apple Home: Ein = Start, Aus = Ende, mit Rückmeldung |
 | `sensor.arbeitszeit_heute` | Netto heute (h). Attribute: Sitzungen mit IDs, Brutto, Pausen, Dienstwagen-Ankunft/-Abfahrt |
 | `sensor.arbeitszeit_woche` / `_monat` / `_jahr` | Netto des Zeitraums (h) |
@@ -212,6 +215,8 @@ Homeoffice-Pauschale, Entfernungspauschale, geldwerter Vorteil 0,03 % und
 | Sensor | Bedeutung |
 | --- | --- |
 | `…_dienstreisen` | Anzahl der Reisen; Attribute `eintaegig`, `mehrtaegig`, `tage_teilpauschale` (14 €), `tage_vollpauschale` (28 €), `tage_dreimonatsfrist_abgelaufen`, `laufende_reise_seit`; im laufenden Jahr auch `dreimonatsfristen` (laufende Fristen mit `ort`, `beginn`, `ende`, `abgelaufen`, `letzter_tag_vor_ort`, `neubeginn_ab`) |
+| `…_urlaubstage` | Nur geplante Arbeitstage: Wochenenden und [Feiertage](#feiertage) im Urlaub zählen nicht, auch wenn sie im Kalender oder von Hand als Urlaub eingetragen sind. Es zählen ganze Tage |
+| `…_krankheitstage` | Alle als krank eingetragenen Kalendertage, auch am Wochenende |
 | `…_verpflegungspauschalen` | Pauschalen nach Kürzung für Mahlzeiten (€); Attribute `pauschalen`, `kuerzungen`, `erstattet`, `absetzbar`, `laufende_reise_seit` |
 
 ## Erkennung und Vorschläge
@@ -484,8 +489,9 @@ Weg von Hand. Die Karten funktionieren trotzdem.
   45 min. Ist weniger Pause erfasst, wird auf die volle Pause aufgerundet
   (abschaltbar). Beispiel: 9:20 h Brutto mit 20 min Pause → 45 min Abzug.
 - **Netto** = Brutto − Pausenabzug.
-- **Soll**: Tagessoll an geplanten Arbeitstagen. Urlaub und Krankheit sind
-  neutral (Soll 0). Ein als **„Frei“** markierter Arbeitstag behält das Soll
+- **Soll**: Tagessoll an geplanten Arbeitstagen. Feiertage, Urlaub und
+  Krankheit sind neutral (Soll 0). Arbeit an einem Feiertag zählt ganz als
+  Plus. Ein als **„Frei“** markierter Arbeitstag behält das Soll
   und **verringert den Saldo** (Gleitzeittag).
 - **Saldo** Woche, Monat und Jahr zählt die abgeschlossenen Tage **bis
   gestern**. Der laufende Tag zählt erst nach dem Abschluss um 23:55.
@@ -502,27 +508,27 @@ Beides gibt es, weil es Verschiedenes beschreibt:
 | --- | --- | --- |
 | Gilt für | eine **Sitzung** | einen **Kalendertag** |
 | Wie oft | mehrere je Tag (z. B. 8–12 Büro, 13–17 Homeoffice) | einer je Tag |
-| Werte | Büro, Homeoffice, Dienstreise | dazu Urlaub, Krank, Frei |
+| Werte | Büro, Homeoffice, Dienstreise | dazu Urlaub, Krank, Feiertag, Frei |
 | Wofür | Stempeln, Arbeitszeit | Steuer: Homeoffice-, Büro-, Dienstreise- und Dienstwagentage |
 
 Im Alltag brauchst du nur die Auswahl **„Heute“** bzw. die Knöpfe der
 Status-Karte. Der Tagestyp steht auf „Automatisch“ und ergibt sich aus den
-Sitzungen. Von Hand setzt du ihn nur für Urlaub, Krank und Frei oder für eine
+Sitzungen. Von Hand setzt du ihn nur für Urlaub, Krank und Frei, für einen
+Feiertag, den dein Kalender nicht kennt, oder für eine
 steuerliche Korrektur (z. B. Büro-Sitzung, die als Dienstreise zählen soll).
 Die Status-Karte zeigt ihn als „Tag: Automatisch (Büro)“ mit „Ändern“.
 
 Startest du über „Heute“ oder die Ort-Knöpfe der Status-Karte eine Sitzung an einem Tag, den du von Hand auf
 Urlaub, Krank oder Frei gesetzt hattest, geht der Tagestyp zurück auf
-„Automatisch“. Eine Korrektur auf Büro, Homeoffice oder Dienstreise bleibt.
+„Automatisch“. Eine Korrektur auf Büro, Homeoffice oder Dienstreise bleibt,
+„Feiertag“ auch.
 
 ### Regeln
 
 Ohne manuelle Wahl ergibt sich der Tagestyp aus den Sitzungen. Es gilt
 **Büro vor Dienstreise vor Homeoffice**: Eine Büro-Sitzung macht den Tag zum
-Bürotag. Ohne Sitzungen ist der Tag „Frei“.
+Bürotag. Ohne Sitzungen ist der Tag „Feiertag“ oder „Frei“.
 
-- **Feiertage** kommen aus dem gewählten Kalender der Integration „Feiertag“.
-  Jeder Eintrag dort macht den Tag frei.
 - **Abwesenheitskalender** setzen per Stichwort Urlaub, Krank oder Frei. Das
   Stichwort trifft am **Wortanfang**: „Urlaub“ erkennt „Urlaub“ und
   „Urlaubstag“, aber nicht „Sonderurlaub“. Mehrere Stichworte trennst du mit
@@ -532,6 +538,40 @@ Bürotag. Ohne Sitzungen ist der Tag „Frei“.
 - Wird an einem Urlaubs-, Krank- oder freien Tag gearbeitet, zählt der Tag
   als Arbeitstag. Es kommt ein Hinweis, der Originaltyp bleibt im Attribut
   `ueberschriebener_tagestyp` sichtbar.
+
+### Feiertage
+
+Ein **Feiertag** hat kein Soll und verringert den Saldo nicht. **„Frei“** ist
+dagegen ein Gleittag: Das Soll bleibt, der Tag zählt ins Minus. Damit ein
+Feiertag erkannt wird, braucht die Integration mindestens eine dieser Quellen:
+
+| Quelle | Erkennt |
+| --- | --- |
+| **Feiertagskalender** aus der Integration „Feiertag“ | gesetzliche Feiertage mit Namen; jeder Eintrag zählt |
+| **Jedes Jahr frei** (Einstellungen → Feiertage & Abwesenheit) | Heiligabend und Silvester zum Ankreuzen, weitere feste Tage als TT.MM. Sie sind keine gesetzlichen Feiertage und fehlen deshalb im Kalender |
+| **Workday-Sensor** | jeden Arbeitstag, an dem er „aus“ ist, ohne Namen |
+| **Von Hand** (Tagestyp „Feiertag“) | einzelne Tage, z. B. einen regionalen Feiertag |
+
+- **Nachträglich erkannt:** Einmal am Tag sieht die Integration für die letzten
+  fünf Wochen nach, ob ein Feiertag fehlt, etwa weil der Kalender nicht
+  erreichbar oder Home Assistant aus war. Der Saldo wird dann korrigiert.
+- **Geänderte Einstellungen** gelten auch für die letzten 12 Monate. Wählst du
+  einen anderen Feiertagskalender oder ein Kreuz bei „Jedes Jahr frei“ ab,
+  haben die betroffenen Tage wieder ihr Soll. Sollen sie Feiertage bleiben,
+  setze sie von Hand. Entfernst du den Kalender ganz, bleiben erkannte
+  Feiertage erhalten.
+- Geändert werden nur Tage mit Tagesabschluss. Tage vor der Installation
+  bleiben unberührt.
+- Vergangene Tage kann die Integration nur bei einem Sensor der Integration
+  „Workday“ nachfragen. Bei anderen Sensoren zählen nur Tage, an denen Home
+  Assistant lief.
+- Wähle in der Integration „Feiertag“ keine Kategorie für Schulferien, sonst
+  zählt jeder Ferientag als Feiertag.
+- Fällt ein Feiertag in den **Urlaub**, zeigt der Tag weiter „Urlaub“, kostet
+  aber keinen Urlaubstag.
+- Halbe freie Tage gibt es nicht.
+- Die Auswahl „Heute“ zeigt an Feiertagen weiter `free`. „Tagestyp heute“
+  zeigt `holiday`.
 
 ## Steuer
 
@@ -824,7 +864,7 @@ Der Dienst `import_csv` liest die CSV-Dateien des YAML-Pakets aus
 
 - Sitzungen `Datum;Start;Ende;Minuten;Ort`. Ist das Ende vor dem Start,
   begann die Sitzung am Vortag.
-- Tage `Datum;Tagestyp;Stunden;Kilometerstand`. „Frei“ war der Standard des
+- Tage `Datum;Tagestyp;Stunden;Kilometerstand`. „Feiertag“ wird übernommen. „Frei“ war der Standard des
   alten Pakets und wird nicht übernommen.
 
 Der Import ist wiederholbar: Vorhandenes wird übersprungen, Überschneidungen
@@ -838,7 +878,8 @@ werden gemeldet. Ein absoluter Pfad funktioniert nur, wenn er unter
   Original.
 - `/.storage/arbeitszeit_steuer.state`: laufende Sitzung, offene Vorschläge,
   letzter abgeschlossener Tag, ob das Dashboard angelegt wurde, die letzten
-  20 Excel-Importe (für „Rückgängig“) und gemerkte Zuordnungen.
+  20 Excel-Importe (für „Rückgängig“), gemerkte Zuordnungen und mit welchen
+  Einstellungen Feiertage zuletzt nachgelesen wurden.
 - Das Dashboard speichert Home Assistant wie jedes andere
   (`/.storage/lovelace.…`).
 - **Tagesabschluss** um 23:55 Uhr. War Home Assistant aus, werden fehlende

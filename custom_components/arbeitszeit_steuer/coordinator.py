@@ -67,7 +67,7 @@ from .models import (
 from .settings import Settings, merged_options
 from .storage import ArbeitszeitStorage
 from .tax_params import TaxYearParameters
-from .workday import DayStatus, WorkdayChecker
+from .workday import PARTS, DayStatus, WorkdayChecker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -268,6 +268,15 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         if reclose:
             await self._async_reclose(changed)
         return changed
+
+    async def async_append_day_info(self, entries: Iterable[JournalEntry]) -> None:
+        """Write calendar information; only days that are closed get a new closing.
+
+        Days without a closing (e.g. before the installation) must not get one:
+        they would count as missed workdays.
+        """
+        changed = await self.async_append(entries, reclose=False)
+        await self._async_reclose({d for d in changed if self.ledger.closing(d) is not None})
 
     def _notify_session(self, event: str, location: Location, at: datetime, source: Source) -> None:
         for listener in list(self._session_listeners):
@@ -1221,7 +1230,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         days = sorted({e.day for e in entries if e.day < today})
         if days:
             try:
-                await self.workday.async_record(days[0], days[-1])
+                await self.workday.async_record(days[0], days[-1], sensor_days=days, keep=PARTS)
             except HomeAssistantError as err:
                 _LOGGER.warning("Calendar lookup for the import failed: %s", err)
         await self.async_append(entries)
@@ -1304,6 +1313,7 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         today = self.today()
         async with self._lock:
             await self.async_record_odometer(today)
+            await self.workday.async_record_sensor()
             await self.async_close_day(today)
             self.storage.state["last_closed_day"] = today.isoformat()
             await self.storage.async_save_state()
@@ -1314,9 +1324,11 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         self.publish()
 
     async def _async_refresh_calendar(self) -> None:
+        """Today's holiday and absence; once a day also holidays missed before."""
         today = self.today()
         try:
-            await self.workday.async_record(today, today)
+            readable = await self.workday.async_record(today, today)
+            await self.workday.async_review(readable)
         except HomeAssistantError as err:
             _LOGGER.warning("Calendar refresh failed: %s", err)
 
@@ -1444,7 +1456,12 @@ class ArbeitszeitCoordinator(DataUpdateCoordinator[ArbeitszeitData]):
         today = now.date()
         settings = self.settings
         counts = self.ledger.year_counts(
-            year, settings.day_settings, until=today, open_session=open_session, now=now
+            year,
+            settings.day_settings,
+            lambda day: self.workday.status(day).scheduled,
+            until=today,
+            open_session=open_session,
+            now=now,
         )
         params = settings.tax_parameters(year)
         months = today.month if year == today.year else (12 if year < today.year else 0)

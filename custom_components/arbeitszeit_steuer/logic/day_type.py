@@ -1,4 +1,4 @@
-"""Day type resolution (office > business trip > home office > free/vacation/sick)."""
+"""Day type resolution (office > business trip > home office > days without work)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,10 @@ class DayTypeResult:
 
 
 def resolve_day_type(
-    session_locations: Iterable[Location], manual: DayType | None, on_trip: bool = False
+    session_locations: Iterable[Location],
+    manual: DayType | None,
+    on_trip: bool = False,
+    holiday: bool = False,
 ) -> DayTypeResult:
     """Resolve the day type from the locations of the day's sessions.
 
@@ -33,9 +36,12 @@ def resolve_day_type(
       highest priority wins (an office session makes it an office day).
     * A manually set work type takes part in the priority comparison.
     * A manually set vacation/sick/free day is overridden by work sessions;
-      the result reports this so the UI can show a hint.
+      the result reports this so the UI can show a hint. (A manually set
+      holiday is no longer the type of the day either, but the day keeps no
+      target, so there is nothing to report.)
     * Without sessions the manual type applies; a day of a business trip
-      (``on_trip``) is a business trip day, otherwise the day is free.
+      (``on_trip``) is a business trip day, a ``holiday`` is a holiday,
+      otherwise the day is free.
     """
     locations = list(session_locations)
     candidates = {LOCATION_TO_DAY_TYPE[loc] for loc in locations}
@@ -49,4 +55,4 @@ def resolve_day_type(
 
     if manual is None and on_trip:
         return DayTypeResult(DayType.BUSINESS_TRIP)
-    return DayTypeResult(manual or DayType.FREE)
+    return DayTypeResult(manual or (DayType.HOLIDAY if holiday else DayType.FREE))

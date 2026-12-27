@@ -52,6 +52,7 @@ from .coordinator import ArbeitszeitConfigEntry
 from .detectors import in_zone
 from .settings import merged_options
 from .tax_params import OVERRIDABLE_FIELDS, default_parameters
+from .workday import has_holiday_source
 
 WS_SETTINGS = f"{DOMAIN}/settings"
 WS_SUBSCRIBE_SETTINGS = f"{DOMAIN}/subscribe_settings"
@@ -200,10 +201,10 @@ def _tax_years(
     return result
 
 
-def _live(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> dict[str, Any]:
-    """Current state of the configured entities (shown next to the settings)."""
-    coordinator = entry.runtime_data
-    settings = coordinator.settings
+def _live(
+    hass: HomeAssistant, entry: ArbeitszeitConfigEntry, settings: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Current state of the entities configured in ``settings`` (merged options)."""
     live: dict[str, Any] = {"notify_services": notify_services(hass)}
     if laptop := settings.get(CONF_LAPTOP_ENTITY):
         state = hass.states.get(laptop)
@@ -227,7 +228,9 @@ def _live(hass: HomeAssistant, entry: ArbeitszeitConfigEntry) -> dict[str, Any]:
             "entity_id": calendar,
             "exists": hass.states.get(calendar) is not None,
         }
-    data = coordinator.data
+    # public holidays cannot be recognized without one of these sources
+    live["holiday_source"] = has_holiday_source(settings)
+    data = entry.runtime_data.data
     live["target_reached"] = (
         data.target_reached_at.isoformat() if data and data.target_reached_at else None
     )
@@ -259,7 +262,7 @@ def _payload(
         "sections": _sections(hass, options, texts),
         "quick": [{"section": section, "name": name} for section, name in QUICK_FIELDS],
         "tax_years": _tax_years(options, texts, extra_years or []),
-        "live": _live(hass, entry),
+        "live": _live(hass, entry, options),
         "dashboard_path": options.get(CONF_DASHBOARD_PATH),
     }
 
@@ -395,9 +398,11 @@ async def ws_settings_update(
     settings = _payload(
         hass, entry, texts, language, True, msg.get("extra_years"), merged_options(options)
     )
+    # Answered first: the update listener may push newer settings to the card
+    # before async_update_entry returns, and those must arrive last
+    connection.send_result(msg["id"], {"saved": changed, "errors": {}, "settings": settings})
     if changed:
         hass.config_entries.async_update_entry(entry, options=options)
-    connection.send_result(msg["id"], {"saved": changed, "errors": {}, "settings": settings})
 
 
 @websocket_api.websocket_command(

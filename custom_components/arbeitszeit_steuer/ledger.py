@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, tzinfo
 from typing import NamedTuple
@@ -91,14 +91,14 @@ class DaySummary:
 
 
 def target_for_day(day_type: DayType, scheduled_workday: bool, target_minutes: int) -> int:
-    """Daily target: only on scheduled workdays; vacation and sick days are neutral.
+    """Daily target: only on scheduled workdays; holidays, vacation and sick days are neutral.
 
     A day marked as *free* on a scheduled workday (e.g. a flexitime day off)
     keeps its target and therefore reduces the balance.
     """
     if not scheduled_workday:
         return 0
-    if day_type in (DayType.VACATION, DayType.SICK):
+    if day_type in (DayType.VACATION, DayType.SICK, DayType.HOLIDAY):
         return 0
     return target_minutes
 
@@ -275,7 +275,7 @@ class Ledger:
         return entry.day_type if isinstance(entry, DayTypeEntry) else None
 
     def calendar_entry(self, day: date) -> DayTypeEntry | None:
-        """Latest entry of the calendar track (absence calendars, holidays)."""
+        """Latest entry of the calendar track (absences, holidays, days off)."""
         entry = self._latest(day, DayTypeEntry, calendar=True)
         return entry if isinstance(entry, DayTypeEntry) else None
 
@@ -287,9 +287,22 @@ class Ledger:
         return cal.day_type if cal else None
 
     def holiday(self, day: date) -> str | None:
-        """Name of the public holiday as recorded from the holiday calendar."""
+        """Name of the holiday (calendar) or of the day off every year (option)."""
         cal = self.calendar_entry(day)
-        return cal.holiday if cal else None
+        return (cal.holiday or cal.day_off) if cal else None
+
+    def no_workday(self, day: date) -> bool:
+        """Whether the workday sensor reported a day off on a configured weekday."""
+        cal = self.calendar_entry(day)
+        return cal is not None and cal.no_workday
+
+    def is_holiday(self, day: date) -> bool:
+        """Whether the day is a holiday: set by the user, recorded or by the sensor."""
+        return (
+            self.user_day_type(day) == DayType.HOLIDAY
+            or self.holiday(day) is not None
+            or self.no_workday(day)
+        )
 
     def company_car_flag(self, day: date) -> bool | None:
         """Explicit company car flag (``None`` = automatic)."""
@@ -388,7 +401,9 @@ class Ledger:
 
         manual = self.manual_day_type(day)
         trip_id = self._trip_id(day)
-        resolved = resolve_day_type((s.location for s in spans), manual, trip_id is not None)
+        resolved = resolve_day_type(
+            (s.location for s in spans), manual, trip_id is not None, self.is_holiday(day)
+        )
         car_used, car_reason = self._company_car(day, resolved.day_type, settings.distance_km)
         readings = self.odometer_readings(day)
 
@@ -417,11 +432,18 @@ class Ledger:
         self,
         year: int,
         settings: DaySettings,
+        scheduled: Callable[[date], bool],
         until: date | None = None,
         open_session: OpenSession | None = None,
         now: datetime | None = None,
     ) -> YearCounts:
-        """Count day types of ``year`` (up to and including ``until``)."""
+        """Count day types of ``year`` (up to and including ``until``).
+
+        Only scheduled workdays take a vacation day; weekends and holidays
+        within a vacation do not. The closing record knows the workdays of
+        that time, ``scheduled`` answers for days without one. Sick days are
+        calendar days.
+        """
         counts = defaultdict(int)
         days = {d for d in self.days() if d.year == year}
         if open_session is not None and now is not None:
@@ -442,7 +464,9 @@ class Ledger:
                 case DayType.BUSINESS_TRIP:
                     counts["business_trip_days"] += 1
                 case DayType.VACATION:
-                    counts["vacation_days"] += 1
+                    closing = self.closing(day)
+                    if closing.scheduled_workday if closing else scheduled(day):
+                        counts["vacation_days"] += 1
                 case DayType.SICK:
                     counts["sick_days"] += 1
         return YearCounts(**counts)

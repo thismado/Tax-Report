@@ -38,6 +38,7 @@
         "data": {
           "workdays": "Working days",
           "holiday_calendar": "Holiday calendar (Holiday integration)",
+          "annual_days_off": "Off every year",
           "absence_calendars": "Absence calendars",
           "keywords_vacation": "Keyword vacation",
           "keywords_sick": "Keyword sick",
@@ -45,15 +46,17 @@
           "workday_entity": "Workday sensor (optional)"
         },
         "data_description": {
-          "holiday_calendar": "Every event in this calendar makes the day free.",
+          "holiday_calendar": "Every entry in this calendar is a holiday: no target, no minus in the balance.",
+          "annual_days_off": "Days off that are no public holidays, e.g. Christmas Eve. Enter other days as DD.MM. They count like a holiday, also for the last 12 months.",
           "absence_calendars": "Events with the keywords below set the day type.",
           "keywords_vacation": "Separate several with commas. Matches at the start of a word.",
-          "workday_entity": "If it is off, today is no working day."
+          "workday_entity": "If it is \"off\", the day is a holiday or no workday: no target."
         }
       }
     },
     "error": {
-      "no_workdays": "Select at least one working day."
+      "no_workdays": "Select at least one working day.",
+      "invalid_day_off": "Enter days off as DD.MM., e.g. 24.12."
     },
     "abort": {
       "single_instance_allowed": "Already configured."
@@ -141,7 +144,7 @@
               "workday_entity": "Workday sensor (optional)"
             },
             "data_description": {
-              "workday_entity": "If it is off, today is no working day."
+              "workday_entity": "If it is \"off\", the day is a holiday or no workday: no target."
             }
           },
           "absence": {
@@ -149,13 +152,15 @@
             "description": "Calendar events set the day type; a session on that day takes precedence.",
             "data": {
               "holiday_calendar": "Holiday calendar (Holiday integration)",
+              "annual_days_off": "Off every year",
               "absence_calendars": "Absence calendars",
               "keywords_vacation": "Keyword vacation",
               "keywords_sick": "Keyword sick",
               "keywords_free": "Keyword free"
             },
             "data_description": {
-              "holiday_calendar": "Every event in this calendar makes the day free.",
+              "holiday_calendar": "Every entry in this calendar is a holiday: no target, no minus in the balance.",
+              "annual_days_off": "Days off that are no public holidays, e.g. Christmas Eve. Enter other days as DD.MM. They count like a holiday, also for the last 12 months.",
               "absence_calendars": "Events with the keywords below set the day type.",
               "keywords_vacation": "Separate several with commas. Matches at the start of a word."
             }
@@ -300,7 +305,8 @@
     "error": {
       "no_workdays": "Select at least one working day.",
       "invalid_value": "Invalid value.",
-      "unknown_section": "Unknown section."
+      "unknown_section": "Unknown section.",
+      "invalid_day_off": "Enter days off as DD.MM., e.g. 24.12."
     }
   },
   "selector": {
@@ -356,7 +362,8 @@
         "office": "Office",
         "business_trip": "Business trip",
         "vacation": "Vacation",
-        "sick": "Sick"
+        "sick": "Sick",
+        "holiday": "Holiday"
       }
     },
     "company_car": {
@@ -383,6 +390,12 @@
         "homeoffice": "Home office",
         "office": "Office",
         "business_trip": "Business trip"
+      }
+    },
+    "annual_days_off": {
+      "options": {
+        "christmas_eve": "Christmas Eve (24.12.)",
+        "new_years_eve": "New Year's Eve (31.12.)"
       }
     }
   },
@@ -450,7 +463,8 @@
           "office": "Office",
           "business_trip": "Business trip",
           "vacation": "Vacation",
-          "sick": "Sick"
+          "sick": "Sick",
+          "holiday": "Holiday"
         }
       }
     },

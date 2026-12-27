@@ -39,7 +39,8 @@ Weitere nützliche Entitäten:
 
 - `switch.arbeitszeit_arbeit_aktiv`: `on`, solange eine Sitzung läuft.
 - `select.arbeitszeit_tagestyp_heute`: Tagestyp für die Steuer. Ein Tag mit
-  Büro-Sitzung bleibt Bürotag, auch wenn du danach ausgestempelt hast.
+  Büro-Sitzung bleibt Bürotag, auch wenn du danach ausgestempelt hast. An
+  Feiertagen ist er `holiday` (bis Version 0.8 `free`).
 - `sensor.arbeitszeit_kurzstatus`: Das Attribut `modus` hat denselben Wert wie
   „Heute“.
 
